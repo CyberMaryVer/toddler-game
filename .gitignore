@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# secrets — local only, never commit
+utilities/family-editor/secrets.local.js
+**/secrets.local.js
+
+# Children's photos, avatars & voice recordings — PRIVATE, never publish.
+# The game falls back to the emoji face + the name spoken by the device voice
+# whenever these are absent, so the public build degrades gracefully.
+assets/family/*.jpeg
+assets/family/*.jpg
+assets/family/*.png
+assets/family/*.wav
+assets/family/**/*.jpeg
+assets/family/**/*.jpg
+assets/family/**/*.png
+assets/family/**/*.wav
+
+# os / editor cruft
+.DS_Store
+*.log
+Thumbs.db
+
+# scratch / temp
+tmp/
+*.tmp

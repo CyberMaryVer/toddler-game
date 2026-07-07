@@ -1,0 +1,2 @@
+Image generation prompt: "Cute cartoon smiling sun with soft rays (Солнышко), flat vector illustration for a toddler learning game, thick soft outlines, bright cheerful colors, a cute smiling kawaii face, centered on a plain white background, square 1024x1024, no text, no watermark."
+Replace this 1x1 placeholder PNG with the generated image, keeping the name 'sun.png'. Until replaced, the game shows the ☀️ emoji.

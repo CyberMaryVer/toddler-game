@@ -1,0 +1,3 @@
+Photo placeholder: put a real photo of Дедушка (Granddad) here, keeping the name 'granddad.jpeg'.
+Best: square crop (1:1), face large and centered, good light, at least 512x512 px.
+Until replaced, the game shows the 👴 emoji.

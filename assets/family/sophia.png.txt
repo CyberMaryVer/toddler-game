@@ -1,0 +1,3 @@
+Card picture for София (Sophia): a cartoon avatar — e.g. cartoonify the photo 'sophia.jpeg'.
+Image generation prompt: "Cute cartoon portrait avatar of Sophia, flat vector style, thick soft outlines, bright colors, smiling, plain white background, square 1024x1024, no text."
+The real photo 'sophia.jpeg' pops up big when the card is tapped. Until replaced, the game shows the 👧 emoji.

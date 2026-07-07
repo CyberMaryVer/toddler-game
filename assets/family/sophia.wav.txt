@@ -1,0 +1,3 @@
+Voice recording (RU) for София (Sophia) — already recorded: copy your file here as 'sophia.wav'.
+Suggested content: the person saying their name or a short greeting, 1–3 seconds. WAV format.
+The current file is a silent 0.05-second placeholder — the game detects it and speaks with the device voice until you replace it. Keep the file name.

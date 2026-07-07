@@ -1,0 +1,3 @@
+Animal sound: a mouse squeaking — tiny, high 'squeak-squeak' (пи-пи). Single clear call, 1–2 seconds, no music or background noise.
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine).
+The current file is a silent 0.05-second placeholder — the game detects it and speaks with the device voice until you replace it. Keep the file name.

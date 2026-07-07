@@ -1,0 +1,3 @@
+Card picture for Кирилл (Kirill): a cartoon avatar — e.g. cartoonify the photo 'kirill.jpeg'.
+Image generation prompt: "Cute cartoon portrait avatar of Kirill, flat vector style, thick soft outlines, bright colors, smiling, plain white background, square 1024x1024, no text."
+The real photo 'kirill.jpeg' pops up big when the card is tapped. Until replaced, the game shows the 🧒 emoji.

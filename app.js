@@ -1,0 +1,910 @@
+/* Игралочка · Playtime — toddler mini-games.
+   No dependencies, works from file:// or any static server.
+
+   Asset fallback rules:
+   - a .wav shorter than 0.15 s is a placeholder → the device voice (speechSynthesis) speaks instead;
+   - an image 8×8 px or smaller (or missing) is a placeholder → the emoji is shown instead.
+   Drop real files into assets/ with the same names and they take over automatically. */
+'use strict';
+
+const state = {
+  lang: (localStorage.getItem('tg-lang') === 'en') ? 'en' : 'ru',
+  screen: 'home',
+};
+
+const T = {
+  appTitle: { ru: 'Игралочка', en: 'Playtime' },
+  games: {
+    letters: { ru: 'Буквы',    en: 'Letters', icon: '🔤', tint: '#ffd6e0' },
+    numbers: { ru: 'Цифры',    en: 'Numbers', icon: '🔢', tint: '#d7f5dd' },
+    animals: { ru: 'Животные', en: 'Animals', icon: '🐮', tint: '#ffe8c9' },
+    family:  { ru: 'Семья',    en: 'Family',  icon: '👨‍👩‍👧‍👦', tint: '#e3ddff' },
+    colors:  { ru: 'Цвета',    en: 'Colors',  icon: '🎨', tint: '#d4ecff' },
+    shapes:  { ru: 'Фигуры',   en: 'Shapes',  icon: '⭐', tint: '#fff3c4' },
+    weather:   { ru: 'Погода',    en: 'Weather',   icon: '⛅', tint: '#d9f0ff' },
+    fruits:    { ru: 'Фрукты',    en: 'Fruits',    icon: '🍎', tint: '#ffe0d9' },
+    toys:      { ru: 'Игрушки',   en: 'Toys',      icon: '🧸', tint: '#ffe9f2' },
+    transport: { ru: 'Транспорт', en: 'Transport', icon: '🚗', tint: '#d5f6e8' },
+    food:      { ru: 'Еда',       en: 'Food',      icon: '🥣', tint: '#fff1d6' },
+    emotions:  { ru: 'Эмоции',    en: 'Emotions',  icon: '😊', tint: '#f3e0ff' },
+    peekaboo:  { ru: 'Ку-ку!',    en: 'Peekaboo',  icon: '🚪', tint: '#ffe3ee' },
+    bubbles:   { ru: 'Пузырики',  en: 'Bubbles',   icon: '🫧', tint: '#dff4ff' },
+    coloring:  { ru: 'Раскраска', en: 'Coloring',  icon: '🖍️', tint: '#e8ffd9' },
+    drawing:   { ru: 'Рисовалка', en: 'Drawing',   icon: '✏️', tint: '#e2ecff' },
+  },
+};
+
+const PALETTE = ['#ff6b6b', '#ffa94d', '#fab005', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac'];
+
+const $screen = document.getElementById('screen');
+const $title = document.getElementById('screenTitle');
+const $homeBtn = document.getElementById('homeBtn');
+const $langBtn = document.getElementById('langBtn');
+
+/* ---------- tiny helpers ---------- */
+
+const el = (tag, cls, html) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html !== undefined) n.innerHTML = html;
+  return n;
+};
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/* ---------- audio: recorded files + device-voice fallback ---------- */
+
+const audioCache = new Map();
+function getAudio(src) {
+  let a = audioCache.get(src);
+  if (!a) {
+    a = new Audio(src);
+    a.preload = 'auto';
+    a.addEventListener('error', () => { a.dataset.bad = '1'; });
+    audioCache.set(src, a);
+  }
+  return a;
+}
+
+let voices = [];
+function refreshVoices() {
+  if (window.speechSynthesis) voices = speechSynthesis.getVoices();
+}
+refreshVoices();
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = refreshVoices;
+
+function speak(text, lang) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const v = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+  if (v) u.voice = v;
+  u.rate = 0.85;
+  u.pitch = 1.1;
+  u.onend = () => {
+    hideBig();
+  };
+  speechSynthesis.speak(u);
+}
+
+let currentAudio = null;
+function stopAllSound() {
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+
+/* Play the recorded file; if it is still the silent placeholder (or broken/not
+   ready), speak `ttsText` with the device voice instead. */
+function playVoice(src, ttsText, ttsLang) {
+  stopAllSound();
+  const a = getAudio(src);
+  
+  if (a.dataset.bad === '1' || a.error) {
+    speak(ttsText, ttsLang);
+    return;
+  }
+
+  currentAudio = a;
+  a.currentTime = 0;
+  a.play().then(() => {
+    if (isFinite(a.duration) && a.duration < 0.15) {
+      a.pause();
+      currentAudio = null;
+      speak(ttsText, ttsLang);
+    }
+  }).catch(() => speak(ttsText, ttsLang));
+}
+
+/* short synthesized "pop" on every tap (no asset needed) */
+let actx = null;
+function popSound() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(700 + Math.random() * 300, t);
+    o.frequency.exponentialRampToValueAtTime(1500, t + 0.09);
+    g.gain.setValueAtTime(0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    o.connect(g).connect(actx.destination);
+    o.start(t);
+    o.stop(t + 0.14);
+  } catch (e) { /* sound is a bonus, never break the game */ }
+}
+
+/* ---------- visual feedback ---------- */
+
+function sparkle(x, y) {
+  const chars = ['✨', '⭐', '💫', '🌟'];
+  for (let i = 0; i < 6; i++) {
+    const s = el('span', 'spark', chars[Math.floor(Math.random() * chars.length)]);
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.setProperty('--dx', (Math.random() * 160 - 80).toFixed(0) + 'px');
+    s.style.setProperty('--dy', (-40 - Math.random() * 120).toFixed(0) + 'px');
+    document.body.appendChild(s);
+    s.addEventListener('animationend', () => s.remove());
+  }
+}
+
+let bigHideTime = 0;
+/* The pop-up stays as long as its sound is really playing — recorded audio and
+   device-voice speech are polled; 1.1 s minimum display either way. */
+function hideBig() {
+  clearTimeout(bigTimer);
+  const o = document.getElementById('bigOverlay');
+  if (o.hidden) return;
+  const speaking = window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending);
+  const playing = currentAudio && !currentAudio.paused && !currentAudio.ended;
+  if (speaking || playing || Date.now() < bigHideTime) {
+    bigTimer = setTimeout(hideBig, 200);
+    return;
+  }
+  o.classList.add('hide');
+  setTimeout(() => {
+    if (o.classList.contains('hide')) {
+      o.hidden = true;
+      o.classList.remove('show', 'hide');
+    }
+  }, 240);
+}
+
+let bigTimer = null;
+function showBig(node) {
+  const o = document.getElementById('bigOverlay');
+  o.innerHTML = '';
+  o.appendChild(node);
+  o.hidden = false;
+  o.classList.remove('show', 'hide');
+  void o.offsetWidth; // restart the pop-in animation
+  o.classList.add('show');
+  
+  bigHideTime = Date.now() + 1100;
+  clearTimeout(bigTimer);
+  bigTimer = setTimeout(hideBig, 1100);
+}
+
+function fireTap(btn, e, onTap) {
+  btn.classList.remove('pop-anim');
+  void btn.offsetWidth;
+  btn.classList.add('pop-anim');
+  const r = btn.getBoundingClientRect();
+  sparkle(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  popSound();
+  onTap();
+}
+
+/* Fire on release, but only for a real tap — if the finger moves (a scroll) or
+   the browser cancels the gesture, do nothing. This lets the page scroll
+   normally on touch instead of opening whatever is under the finger. */
+const TAP_MOVE = 12; // px of movement still counted as a tap
+function makeTappable(btn, onTap) {
+  btn.type = 'button';
+  let sx = 0, sy = 0, active = false, moved = false;
+
+  const onMove = (e) => {
+    if (!active) return;
+    if (Math.abs(e.clientX - sx) > TAP_MOVE || Math.abs(e.clientY - sy) > TAP_MOVE) {
+      moved = true;
+      cleanup();
+    }
+  };
+  const onUp = (e) => {
+    if (!active) return;
+    const wasTap = !moved;
+    cleanup();
+    if (wasTap) fireTap(btn, e, onTap);
+  };
+  const onCancel = () => cleanup();
+  function cleanup() {
+    active = false;
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    document.removeEventListener('pointercancel', onCancel);
+  }
+
+  btn.addEventListener('pointerdown', (e) => {
+    active = true;
+    moved = false;
+    sx = e.clientX;
+    sy = e.clientY;
+    // listen on document so we still get the release if the finger drifts off
+    document.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+  });
+}
+
+/* Warm the cache for a pop-up image so tapping shows it instantly instead of
+   flashing the emoji/swatch first while it loads. */
+const preloadCache = new Map();
+function warm(url) {
+  if (!url || preloadCache.has(url)) return;
+  preloadCache.set(url, null); // reserve so we only queue once
+  const load = () => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    preloadCache.set(url, img);
+  };
+  // warm during idle time so it never competes with painting or scrolling
+  if (window.requestIdleCallback) requestIdleCallback(load, { timeout: 2000 });
+  else setTimeout(load, 300);
+}
+
+/* image with automatic fallback. `src` may be one path or an ordered list of
+   candidates — the first that is a real image (not a <=8px placeholder and not
+   missing) wins; if none qualify, the fallback stays. `fallback` is an emoji
+   string (most games) or a DOM node (colors use their swatch). */
+function imgOrEmoji(src, fallback, fit) {
+  const srcs = Array.isArray(src) ? src.slice() : [src];
+  const wrap = el('div', 'imgwrap' + (fit === 'cover' ? ' fit-cover' : ''));
+  const fb = (typeof fallback === 'string') ? el('div', 'emoji', fallback) : fallback;
+  fb.classList.add('fallback');
+  wrap.appendChild(fb);
+  const img = new Image();
+  img.alt = '';
+  img.draggable = false;
+  let i = 0;
+  const tryNext = () => { if (i < srcs.length) img.src = srcs[i++]; };
+  const decide = () => {
+    if (img.naturalWidth > 8) wrap.classList.add('has-img');
+    else tryNext(); // this one is a placeholder — fall through to the next candidate
+  };
+  img.addEventListener('load', decide);
+  img.addEventListener('error', tryNext);
+  tryNext();
+  if (img.complete && img.naturalWidth) decide();
+  wrap.appendChild(img);
+  return wrap;
+}
+
+/* ---------- screens ---------- */
+
+function grid(cls) {
+  const g = el('div', 'grid ' + cls);
+  $screen.appendChild(g);
+  return g;
+}
+
+function renderHome() {
+  const g = grid('grid-home');
+  for (const [id, game] of Object.entries(T.games)) {
+    const b = el('button', 'tile home-card');
+    b.dataset.game = id;
+    b.style.background = game.tint;
+    b.appendChild(el('div', 'home-icon', id === 'letters' ? (state.lang === 'ru' ? 'АБ' : 'AB') : game.icon));
+    b.appendChild(el('div', 'home-label', game[state.lang]));
+    makeTappable(b, () => go(id));
+    g.appendChild(b);
+  }
+}
+
+function renderLetters() {
+  const g = grid('grid-letters');
+  const ru = state.lang === 'ru';
+  const list = ru ? DATA.lettersRu : DATA.lettersEn;
+  list.forEach((item, i) => {
+    const ch = ru ? item[0] : item;
+    const src = ru
+      ? `assets/letters/ru/${pad2(i + 1)}_${item[1]}.wav`
+      : `assets/letters/en/${item.toLowerCase()}.wav`;
+    const say = ru ? item[2] : item;
+    const hue = (i * 29) % 360;
+    const b = el('button', 'tile letter-tile');
+    b.dataset.letter = ch;
+    b.style.background = `hsl(${hue} 85% 86%)`;
+    b.style.color = `hsl(${hue} 60% 30%)`;
+    b.textContent = ch;
+    makeTappable(b, () => {
+      playVoice(src, say, state.lang);
+      const big = el('div', 'big-char', ch);
+      big.style.color = `hsl(${hue} 70% 45%)`;
+      showBig(big);
+    });
+    g.appendChild(b);
+  });
+}
+
+function renderNumbers() {
+  const g = grid('grid-numbers');
+  DATA.numbers.forEach((w, i) => {
+    const n = i + 1;
+    const accent = PALETTE[i % PALETTE.length];
+    const b = el('button', 'tile number-tile');
+    b.dataset.number = n;
+    b.style.color = accent;
+    b.appendChild(el('div', 'num', String(n)));
+    const pips = el('div', 'pips');
+    for (let k = 0; k < n; k++) pips.appendChild(el('span', 'pip'));
+    b.appendChild(pips);
+    makeTappable(b, () => {
+      playVoice(`assets/numbers/${state.lang}_${pad2(n)}.wav`, w[state.lang], state.lang);
+      const big = el('div', 'big-char', String(n));
+      big.style.color = accent;
+      showBig(big);
+    });
+    g.appendChild(b);
+  });
+}
+
+function renderAnimals() {
+  const g = grid('grid-cards');
+  DATA.animals.forEach((a, i) => {
+    const b = el('button', 'tile card');
+    b.dataset.animal = a.key;
+    b.style.background = '#ffffff';
+    b.appendChild(imgOrEmoji(`assets/animals/${a.key}.png`, a.emoji));
+    b.appendChild(el('div', 'caption', a[state.lang]));
+    makeTappable(b, () => {
+      playVoice(`assets/animals/${a.key}.wav`, state.lang === 'ru' ? a.ruSay : a.enSay, state.lang);
+      showBig(imgOrEmoji([`assets/animals/${a.key}_photo.png`], a.emoji));
+    });
+    warm(`assets/animals/${a.key}_photo.png`);
+    g.appendChild(b);
+  });
+}
+
+function renderFamily() {
+  const g = grid('grid-cards');
+  DATA.family.forEach((p, i) => {
+    const b = el('button', 'tile card');
+    b.dataset.person = p.key;
+    b.style.background = '#ffffff';
+    b.appendChild(imgOrEmoji(`assets/family/${p.key}.png`, p.emoji, 'cover'));
+    b.appendChild(el('div', 'caption', p.ru));
+    makeTappable(b, () => {
+      playVoice(`assets/family/${p.key}.wav`, p.ru, 'ru');
+      showBig(imgOrEmoji(`assets/family/${p.key}.jpeg`, p.emoji, 'cover'));
+    });
+    warm(`assets/family/${p.key}.jpeg`);
+    g.appendChild(b);
+  });
+}
+
+function renderColors() {
+  const g = grid('grid-cards');
+  DATA.colors.forEach((c) => {
+    const b = el('button', 'tile card color-card');
+    b.dataset.color = c.key;
+    const swatch = el('div', 'swatch' + (c.light ? ' swatch-light' : ''));
+    swatch.style.background = c.hex;
+    b.appendChild(swatch);
+    b.appendChild(el('div', 'caption', c[state.lang]));
+    makeTappable(b, () => {
+      playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
+      const big = el('div', 'big-swatch' + (c.light ? ' swatch-light' : ''));
+      big.style.background = c.hex;
+      // show a saved picture on click if there is one, otherwise the big swatch
+      showBig(imgOrEmoji([`assets/colors/${c.key}_photo.png`], big));
+    });
+    warm(`assets/colors/${c.key}_photo.png`);
+    g.appendChild(b);
+  });
+}
+
+function shapeSVG(key, color) {
+  const starPoints = (cx, cy, R, r) => {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const rad = i % 2 ? r : R;
+      pts.push((cx + rad * Math.cos(a)).toFixed(1) + ',' + (cy + rad * Math.sin(a)).toFixed(1));
+    }
+    return pts.join(' ');
+  };
+  const bodies = {
+    circle: '<circle cx="50" cy="50" r="38"/>',
+    square: '<rect x="14" y="14" width="72" height="72" rx="10"/>',
+    triangle: '<polygon points="50,12 90,84 10,84"/>',
+    star: `<polygon points="${starPoints(50, 53, 42, 19)}"/>`,
+    heart: '<path d="M50 86 C 22 64, 10 46, 10 31 C 10 18, 20 10, 31 10 C 39 10, 46 14, 50 22 C 54 14, 61 10, 69 10 C 80 10, 90 18, 90 31 C 90 46, 78 64, 50 86 Z"/>',
+    oval: '<ellipse cx="50" cy="50" rx="42" ry="27"/>',
+    rectangle: '<rect x="8" y="26" width="84" height="48" rx="8"/>',
+    diamond: '<polygon points="50,8 90,50 50,92 10,50"/>',
+  };
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" fill="${color}" stroke="rgba(0,0,0,.14)" stroke-width="3" stroke-linejoin="round">${bodies[key]}</svg>`;
+}
+
+function renderShapes() {
+  const g = grid('grid-cards');
+  DATA.shapes.forEach((s) => {
+    const b = el('button', 'tile card shape-card');
+    b.dataset.shape = s.key;
+    b.appendChild(el('div', 'shape-box', shapeSVG(s.key, s.color)));
+    b.appendChild(el('div', 'caption', s[state.lang]));
+    makeTappable(b, () => {
+      playVoice(`assets/shapes/${state.lang}_${s.key}.wav`, s[state.lang], state.lang);
+      // show a saved picture on click if there is one, otherwise the big shape
+      showBig(imgOrEmoji([`assets/shapes/${s.key}_photo.png`], el('div', 'big-shape', shapeSVG(s.key, s.color))));
+    });
+    warm(`assets/shapes/${s.key}_photo.png`);
+    g.appendChild(b);
+  });
+}
+
+/* generic picture-vocabulary game: weather, fruits, toys, transport, food, emotions */
+function renderVocab(topic) {
+  const g = grid('grid-cards');
+  DATA.topics[topic].forEach((item) => {
+    const b = el('button', 'tile card');
+    b.dataset.item = item.key;
+    b.style.background = '#ffffff';
+    b.appendChild(imgOrEmoji(`assets/${topic}/${item.key}.png`, item.emoji));
+    b.appendChild(el('div', 'caption', item[state.lang]));
+    makeTappable(b, () => {
+      playVoice(`assets/${topic}/${state.lang}_${item.key}.wav`, item[state.lang], state.lang);
+      showBig(imgOrEmoji([`assets/${topic}/${item.key}_photo.png`], item.emoji));
+    });
+    warm(`assets/${topic}/${item.key}_photo.png`);
+    g.appendChild(b);
+  });
+}
+
+/* ---------- peekaboo: a door opens, family or an animal peeks out ---------- */
+
+let peekBag = [];
+function nextPeek() {
+  if (!peekBag.length) {
+    peekBag = [
+      ...DATA.family.map((p) => ({
+        img: `assets/family/${p.key}.jpeg`, emoji: p.emoji,
+        play: () => playVoice(`assets/family/${p.key}.wav`, p.ru, 'ru'),
+      })),
+      ...DATA.animals.map((a) => ({
+        img: `assets/animals/${a.key}_photo.png`, emoji: a.emoji,
+        play: () => playVoice(`assets/animals/${a.key}.wav`, state.lang === 'ru' ? a.ruSay : a.enSay, state.lang),
+      })),
+    ];
+    for (let i = peekBag.length - 1; i > 0; i--) { // shuffle: everyone appears before repeats
+      const j = Math.floor(Math.random() * (i + 1));
+      [peekBag[i], peekBag[j]] = [peekBag[j], peekBag[i]];
+    }
+  }
+  return peekBag.pop();
+}
+
+function renderPeekaboo() {
+  const g = grid('grid-doors');
+  for (let i = 0; i < 6; i++) {
+    const door = el('button', 'tile door');
+    const hue = (i * 47 + 10) % 360;
+    door.appendChild(el('div', 'door-back'));
+    const front = el('div', 'door-front', '?');
+    front.style.background = `linear-gradient(160deg, hsl(${hue} 75% 72%), hsl(${hue} 70% 56%))`;
+    door.appendChild(front);
+    makeTappable(door, () => {
+      if (door.classList.contains('open')) return;
+      const c = nextPeek();
+      const back = door.querySelector('.door-back');
+      back.innerHTML = '';
+      back.appendChild(imgOrEmoji(c.img, c.emoji, 'cover'));
+      c.play();
+      door.classList.add('open');
+      setTimeout(() => door.classList.remove('open'), 2600);
+    });
+    g.appendChild(door);
+  }
+}
+
+/* ---------- bubbles: endless pop-the-bubble ---------- */
+
+const BUBBLE_EMOJI = ['⭐', '🐠', '🦆', '💛', '🌸', '🐟', '🎈'];
+
+let bubblesTimer = null;
+function stopBubbles() {
+  if (bubblesTimer) { clearInterval(bubblesTimer); bubblesTimer = null; }
+}
+
+function bubbleSound() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(320 + Math.random() * 240, t);
+    o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    o.connect(g).connect(actx.destination);
+    o.start(t);
+    o.stop(t + 0.15);
+  } catch (e) { /* sound is a bonus */ }
+}
+
+function renderBubbles() {
+  const area = el('div', 'bubble-area');
+  $screen.appendChild(area);
+
+  const spawn = (initial) => {
+    if (!area.isConnected) { stopBubbles(); return; }
+    if (area.querySelectorAll('.bubble').length >= 11) return;
+    const size = 64 + Math.random() * 56;
+    const hue = Math.floor(Math.random() * 360);
+    const b = el('button', 'bubble');
+    b.style.width = b.style.height = size.toFixed(0) + 'px';
+    b.style.left = (1 + Math.random() * 88).toFixed(1) + '%';
+    b.style.setProperty('--rise', (area.clientHeight + size + 40).toFixed(0) + 'px');
+    b.style.animationDuration = (7 + Math.random() * 5).toFixed(1) + 's';
+    if (initial) b.style.animationDelay = (-Math.random() * 5).toFixed(1) + 's';
+    const inner = el('div', 'bubble-inner');
+    inner.style.background =
+      `radial-gradient(circle at 32% 30%, rgba(255,255,255,.95) 0%, hsla(${hue} 85% 78% / .5) 55%, hsla(${hue} 75% 62% / .8) 100%)`;
+    inner.style.setProperty('--wob', (6 + Math.random() * 16).toFixed(0) + 'px');
+    inner.style.animationDuration = (1.6 + Math.random() * 1.4).toFixed(1) + 's';
+    if (Math.random() < 0.45) {
+      const em = el('span', 'bubble-emoji', BUBBLE_EMOJI[Math.floor(Math.random() * BUBBLE_EMOJI.length)]);
+      em.style.fontSize = (size * 0.42).toFixed(0) + 'px';
+      inner.appendChild(em);
+    }
+    b.appendChild(inner);
+    b.addEventListener('pointerdown', (e) => {
+      if (b.classList.contains('popped')) return;
+      b.classList.add('popped');
+      sparkle(e.clientX, e.clientY);
+      bubbleSound();
+      setTimeout(() => b.remove(), 200);
+    });
+    b.addEventListener('animationend', () => b.remove()); // floated away
+    area.appendChild(b);
+  };
+
+  for (let i = 0; i < 6; i++) spawn(true);
+  bubblesTimer = setInterval(spawn, 800);
+}
+
+/* ---------- coloring: pick a color, tap the picture ---------- */
+
+const COLORING_PICS = {
+  house: {
+    icon: '🏠',
+    svg: `<svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" stroke="#5b6472" stroke-width="2.5" stroke-linejoin="round">
+      <rect class="region" data-r="grass" x="4" y="122" width="192" height="34" rx="10" fill="#fff"/>
+      <circle class="region" data-r="sun" cx="170" cy="26" r="14" fill="#fff"/>
+      <g class="region" data-r="cloud" fill="#fff"><ellipse cx="42" cy="26" rx="20" ry="10"/><ellipse cx="58" cy="20" rx="12" ry="8"/></g>
+      <rect class="region" data-r="trunk" x="24" y="90" width="12" height="34" rx="4" fill="#fff"/>
+      <circle class="region" data-r="crown" cx="30" cy="74" r="20" fill="#fff"/>
+      <rect class="region" data-r="wall" x="66" y="62" width="88" height="60" rx="4" fill="#fff"/>
+      <polygon class="region" data-r="roof" points="58,64 110,20 162,64" fill="#fff"/>
+      <rect class="region" data-r="window" x="78" y="76" width="20" height="18" rx="3" fill="#fff"/>
+      <path d="M88 76 V94 M78 85 H98" fill="none" stroke-width="1.8"/>
+      <rect class="region" data-r="door" x="112" y="84" width="22" height="38" rx="4" fill="#fff"/>
+      <circle cx="118" cy="104" r="2.2" fill="#5b6472" stroke="none"/>
+    </svg>`,
+  },
+  flower: {
+    icon: '🌸',
+    svg: `<svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" stroke="#5b6472" stroke-width="2.5" stroke-linejoin="round">
+      <rect class="region" data-r="grass" x="4" y="130" width="192" height="26" rx="10" fill="#fff"/>
+      <rect class="region" data-r="stem" x="96" y="74" width="8" height="58" rx="4" fill="#fff"/>
+      <ellipse class="region" data-r="leaf1" transform="rotate(-32 78 108)" cx="78" cy="108" rx="17" ry="8" fill="#fff"/>
+      <ellipse class="region" data-r="leaf2" transform="rotate(32 122 116)" cx="122" cy="116" rx="17" ry="8" fill="#fff"/>
+      <ellipse class="region" data-r="petal1" transform="rotate(0 100 58)" cx="100" cy="30" rx="14" ry="22" fill="#fff"/>
+      <ellipse class="region" data-r="petal2" transform="rotate(72 100 58)" cx="100" cy="30" rx="14" ry="22" fill="#fff"/>
+      <ellipse class="region" data-r="petal3" transform="rotate(144 100 58)" cx="100" cy="30" rx="14" ry="22" fill="#fff"/>
+      <ellipse class="region" data-r="petal4" transform="rotate(216 100 58)" cx="100" cy="30" rx="14" ry="22" fill="#fff"/>
+      <ellipse class="region" data-r="petal5" transform="rotate(288 100 58)" cx="100" cy="30" rx="14" ry="22" fill="#fff"/>
+      <circle class="region" data-r="middle" cx="100" cy="58" r="15" fill="#fff"/>
+      <circle class="region" data-r="sun" cx="172" cy="24" r="13" fill="#fff"/>
+    </svg>`,
+  },
+  fish: {
+    icon: '🐠',
+    svg: `<svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" stroke="#5b6472" stroke-width="2.5" stroke-linejoin="round">
+      <path class="region" data-r="seaweed1" d="M16 156 C 10 128 28 120 18 92 C 32 108 26 134 32 156 Z" fill="#fff"/>
+      <path class="region" data-r="seaweed2" d="M44 156 C 38 132 54 124 46 100 C 58 114 52 138 58 156 Z" fill="#fff"/>
+      <circle class="region" data-r="bubble1" cx="156" cy="36" r="7" fill="#fff"/>
+      <circle class="region" data-r="bubble2" cx="168" cy="22" r="5" fill="#fff"/>
+      <circle class="region" data-r="bubble3" cx="148" cy="16" r="4" fill="#fff"/>
+      <polygon class="region" data-r="tail" points="138,80 172,58 172,102" fill="#fff"/>
+      <ellipse class="region" data-r="body" cx="94" cy="80" rx="46" ry="29" fill="#fff"/>
+      <polygon class="region" data-r="fin_top" points="76,54 96,36 110,52" fill="#fff"/>
+      <polygon class="region" data-r="fin_belly" points="84,106 96,124 108,104" fill="#fff"/>
+      <circle cx="76" cy="72" r="4" fill="#5b6472" stroke="none"/>
+      <path d="M56 86 q 8 6 16 2" fill="none" stroke-linecap="round"/>
+    </svg>`,
+  },
+};
+
+const coloring = { pic: 'house', color: '#e53935', fills: {} };
+
+/* shared color palette row (coloring + drawing) — speaks the color name */
+function paletteRow(selectedHex, onPick) {
+  const pal = el('div', 'palette-row');
+  DATA.colors.forEach((c) => {
+    const b = el('button', 'pswatch' + (c.light ? ' pswatch-light' : ''));
+    b.style.background = c.hex;
+    b.dataset.paint = c.key;
+    if (selectedHex === c.hex) b.classList.add('selected');
+    makeTappable(b, () => {
+      playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
+      pal.querySelectorAll('.pswatch').forEach((s) => s.classList.remove('selected'));
+      b.classList.add('selected');
+      onPick(c);
+    });
+    pal.appendChild(b);
+  });
+  return pal;
+}
+
+function renderColoring() {
+  const wrap = el('div', 'coloring-wrap');
+
+  wrap.appendChild(paletteRow(coloring.color, (c) => { coloring.color = c.hex; }));
+
+  const stage = el('div', 'coloring-stage');
+  stage.innerHTML = COLORING_PICS[coloring.pic].svg;
+  const saved = coloring.fills[coloring.pic] || {};
+  for (const [r, color] of Object.entries(saved)) {
+    const n = stage.querySelector(`[data-r="${r}"]`);
+    if (n) n.setAttribute('fill', color);
+  }
+  stage.addEventListener('pointerdown', (e) => {
+    const region = e.target.closest('.region');
+    if (!region) return;
+    region.setAttribute('fill', coloring.color);
+    if (!coloring.fills[coloring.pic]) coloring.fills[coloring.pic] = {};
+    coloring.fills[coloring.pic][region.dataset.r] = coloring.color;
+    popSound();
+    sparkle(e.clientX, e.clientY);
+  });
+  wrap.appendChild(stage);
+
+  const picker = el('div', 'picture-row');
+  for (const [key, pic] of Object.entries(COLORING_PICS)) {
+    const b = el('button', key === coloring.pic ? 'selected' : '', pic.icon);
+    makeTappable(b, () => { coloring.pic = key; render(); });
+    picker.appendChild(b);
+  }
+  const reset = el('button', '', '↺');
+  reset.setAttribute('aria-label', 'Reset picture');
+  makeTappable(reset, () => { delete coloring.fills[coloring.pic]; render(); });
+  picker.appendChild(reset);
+  wrap.appendChild(picker);
+
+  $screen.appendChild(wrap);
+}
+
+/* ---------- drawing: thick marker over a hand outline + emoji stamps ---------- */
+
+const STAMPS = ['⭐', '❤️', '🌸', '🦋', '☀️', '🐣'];
+/* traced-hand guide, logical coordinates 300x340 */
+const HAND_PATH = 'M108 332 L92 210 L76 158 Q70 134 88 131 Q106 132 102 150 L108 196 Q112 204 116 194 '
+  + 'L110 116 Q108 94 124 93 Q138 94 136 114 L142 186 Q146 194 150 184 L146 92 Q145 70 160 70 '
+  + 'Q175 70 174 92 L178 182 Q182 190 186 180 L183 110 Q183 88 197 89 Q211 90 209 112 L214 196 '
+  + 'Q218 208 228 202 L258 182 Q272 174 278 188 Q283 200 270 210 L240 236 Q226 248 220 266 '
+  + 'L212 310 Q210 332 196 332 Z';
+const drawTool = { type: 'marker', color: '#e53935', stamp: '⭐' };
+
+function renderDrawing() {
+  const wrap = el('div', 'coloring-wrap');
+
+  let stampsRow;
+  const pal = paletteRow(drawTool.type === 'marker' ? drawTool.color : null, (c) => {
+    drawTool.type = 'marker';
+    drawTool.color = c.hex;
+    stampsRow.querySelectorAll('button').forEach((x) => x.classList.remove('selected'));
+  });
+  wrap.appendChild(pal);
+
+  const stage = el('div', 'draw-stage');
+  const canvas = document.createElement('canvas');
+  stage.appendChild(canvas);
+  wrap.appendChild(stage);
+
+  stampsRow = el('div', 'picture-row stamps-row');
+  STAMPS.forEach((s) => {
+    const b = el('button', drawTool.type === 'stamp' && drawTool.stamp === s ? 'selected' : '', s);
+    makeTappable(b, () => {
+      drawTool.type = 'stamp';
+      drawTool.stamp = s;
+      pal.querySelectorAll('.pswatch').forEach((x) => x.classList.remove('selected'));
+      stampsRow.querySelectorAll('button').forEach((x) => x.classList.remove('selected'));
+      b.classList.add('selected');
+    });
+    stampsRow.appendChild(b);
+  });
+  const reset = el('button', '', '↺');
+  reset.setAttribute('aria-label', 'Clear drawing');
+  stampsRow.appendChild(reset);
+  wrap.appendChild(stampsRow);
+
+  $screen.appendChild(wrap);
+
+  // size the canvas now that it is in the document
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = Math.min(stage.clientWidth - 24, 616);
+  const cssH = Math.max(300, Math.min(Math.round(cssW * 1.1), window.innerHeight - 330));
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  // one shared hand outline in screen (CSS-pixel) space — used both to draw the
+  // solid contour and to clip every stroke/stamp so paint stays on the hand.
+  const s = Math.min(cssW / 300, cssH / 340) * 0.98; // bigger hand
+  const ox = (cssW - 300 * s) / 2;
+  const oy = (cssH - 340 * s) / 2;
+  const handMatrix = new DOMMatrix().translateSelf(ox, oy).scaleSelf(s);
+  const handPath = new Path2D();
+  handPath.addPath(new Path2D(HAND_PATH), handMatrix);
+
+  const outline = () => {
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.save();
+    ctx.setLineDash([]);                 // solid contour
+    ctx.fillStyle = '#fff6ef';           // faint paper fill so the hand reads as the canvas
+    ctx.fill(handPath);
+    ctx.strokeStyle = '#b9909f';
+    ctx.lineWidth = 5;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.stroke(handPath);
+    ctx.restore();
+  };
+  outline();
+  makeTappable(reset, outline);
+
+  const pos = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const strokes = new Map(); // pointerId -> last point, so several fingers can draw at once
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const [x, y] = pos(e);
+    // isPointInPath ignores the ctx transform → test in device pixels
+    const inside = ctx.isPointInPath(handPath, x * dpr, y * dpr); // only react on the hand
+    if (drawTool.type === 'stamp') {
+      if (!inside) return;
+      ctx.save();
+      ctx.clip(handPath);                // stamp can't spill past the fingers
+      ctx.translate(x, y);
+      ctx.rotate(((Math.random() * 30) - 15) * Math.PI / 180);
+      ctx.font = '42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(drawTool.stamp, 0, 3);
+      ctx.restore();
+      popSound();
+      sparkle(e.clientX, e.clientY);
+      return;
+    }
+    if (!inside) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* stale/synthetic pointer */ }
+    strokes.set(e.pointerId, [x, y]);
+    ctx.save();
+    ctx.clip(handPath);
+    ctx.fillStyle = drawTool.color;
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    popSound();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const last = strokes.get(e.pointerId);
+    if (!last) return;
+    const [x, y] = pos(e);
+    ctx.save();
+    ctx.clip(handPath);                  // paint stays within the hand contour
+    ctx.strokeStyle = drawTool.color;
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(last[0], last[1]);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.restore();
+    strokes.set(e.pointerId, [x, y]);
+  });
+  const endStroke = (e) => strokes.delete(e.pointerId);
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+}
+
+/* ---------- router ---------- */
+
+const RENDERERS = {
+  home: renderHome,
+  letters: renderLetters,
+  numbers: renderNumbers,
+  animals: renderAnimals,
+  family: renderFamily,
+  colors: renderColors,
+  shapes: renderShapes,
+  peekaboo: renderPeekaboo,
+  bubbles: renderBubbles,
+  coloring: renderColoring,
+  drawing: renderDrawing,
+};
+for (const topic of Object.keys(DATA.topics)) RENDERERS[topic] = () => renderVocab(topic);
+
+function go(screen) {
+  stopAllSound();
+  state.screen = screen;
+  render();
+}
+
+function render() {
+  stopBubbles();
+  $screen.innerHTML = '';
+  const home = state.screen === 'home';
+  $homeBtn.style.visibility = home ? 'hidden' : 'visible';
+  $title.textContent = home ? T.appTitle[state.lang] : T.games[state.screen][state.lang];
+  $langBtn.textContent = state.lang === 'ru' ? '🇷🇺 РУ' : '🇬🇧 EN';
+  RENDERERS[state.screen]();
+}
+
+makeTappable($homeBtn, () => go('home'));
+makeTappable($langBtn, () => {
+  state.lang = state.lang === 'ru' ? 'en' : 'ru';
+  localStorage.setItem('tg-lang', state.lang);
+  stopAllSound();
+  render();
+});
+
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* tap the full-screen pop-up to close it immediately */
+(function () {
+  const o = document.getElementById('bigOverlay');
+  if (!o) return;
+  o.addEventListener('pointerdown', () => {
+    if (o.hidden) return;
+    bigHideTime = 0;
+    stopAllSound();
+    hideBig();
+  });
+})();
+
+/* offline support */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+/* enter full screen on the first tap on touch devices (Android). iOS iPhone has
+   no Fullscreen API — there you get full screen via Add to Home Screen. */
+(function () {
+  if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+  document.addEventListener('pointerdown', () => {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (req && !standalone && !document.fullscreenElement && !document.webkitFullscreenElement) {
+      try { req.call(el); } catch (e) { /* ignore */ }
+    }
+  }, { once: true });
+})();
+
+render();

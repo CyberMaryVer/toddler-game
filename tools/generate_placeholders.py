@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""Generate placeholder assets + description .txt files for Игралочка / Playtime.
+
+Every sound/image the game uses gets:
+  - a real, valid placeholder file (so the game runs out of the box), and
+  - a sibling "<filename>.txt" describing what to record / an image-generation prompt.
+
+Placeholders are intentionally minimal and auto-detected by the game:
+  - silent 0.05 s .wav  -> the game speaks with the device voice instead;
+  - 1x1 px image        -> the game shows the matching emoji instead.
+Replace a placeholder with a real file of the same name and the game uses it
+automatically — no code changes.
+
+Safe to re-run: existing media files are NEVER overwritten (your real assets
+are safe); .txt descriptions are always rewritten.
+
+Run:  python3 tools/generate_placeholders.py
+
+Keep the tables below in sync with data.js.
+"""
+
+import struct
+import subprocess
+import sys
+import tempfile
+import wave
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "assets"
+
+# ---------------------------------------------------------------- content tables
+
+EN_LETTERS = [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+
+# (letter, file translit, spoken letter name)
+RU_LETTERS = [
+    ("А", "a", "а"), ("Б", "b", "бэ"), ("В", "v", "вэ"), ("Г", "g", "гэ"),
+    ("Д", "d", "дэ"), ("Е", "e", "е"), ("Ё", "yo", "ё"), ("Ж", "zh", "жэ"),
+    ("З", "z", "зэ"), ("И", "i", "и"), ("Й", "j", "и краткое"), ("К", "k", "ка"),
+    ("Л", "l", "эль"), ("М", "m", "эм"), ("Н", "n", "эн"), ("О", "o", "о"),
+    ("П", "p", "пэ"), ("Р", "r", "эр"), ("С", "s", "эс"), ("Т", "t", "тэ"),
+    ("У", "u", "у"), ("Ф", "f", "эф"), ("Х", "kh", "ха"), ("Ц", "ts", "цэ"),
+    ("Ч", "ch", "че"), ("Ш", "sh", "ша"), ("Щ", "shch", "ща"),
+    ("Ъ", "hard", "твёрдый знак"), ("Ы", "y", "ы"), ("Ь", "soft", "мягкий знак"),
+    ("Э", "eh", "э"), ("Ю", "yu", "ю"), ("Я", "ya", "я"),
+]
+
+NUMBERS = [
+    ("one", "один"), ("two", "два"), ("three", "три"), ("four", "четыре"),
+    ("five", "пять"), ("six", "шесть"), ("seven", "семь"), ("eight", "восемь"),
+    ("nine", "девять"), ("ten", "десять"),
+]
+
+# (key, EN name, RU name, emoji, description of the sound to record/generate)
+ANIMALS = [
+    ("cow", "Cow", "Корова", "🐮", "a cow mooing — one friendly, clear 'moo'"),
+    ("horse", "Horse", "Лошадка", "🐴", "a horse neighing — a cheerful whinny"),
+    ("cat", "Cat", "Кошка", "🐱", "a cat meowing — one or two gentle 'meow'"),
+    ("dog", "Dog", "Собачка", "🐶", "a dog barking — a happy 'woof-woof', not scary"),
+    ("frog", "Frog", "Лягушка", "🐸", "a frog croaking — 'ribbit-ribbit' (ква-ква)"),
+    ("monkey", "Monkey", "Обезьянка", "🐵", "a playful monkey — 'ooh-ooh-ah-ah' chatter"),
+    ("elephant", "Elephant", "Слон", "🐘", "an elephant trumpeting — one short, friendly trumpet call"),
+    ("mouse", "Mouse", "Мышка", "🐭", "a mouse squeaking — tiny, high 'squeak-squeak' (пи-пи)"),
+    ("rabbit", "Rabbit", "Зайчик", "🐰", "a cute short cue for a rabbit (rabbits are quiet — soft sniffing or a bouncy 'boing' works well)"),
+    ("bee", "Bee", "Пчёлка", "🐝", "a bee buzzing — a light 'bzzzz', 1–2 seconds"),
+]
+
+# (key, RU name, EN label, emoji)
+FAMILY = [
+    ("mommy", "Мама", "Mommy", "👩"),
+    ("daddy", "Папа", "Daddy", "👨"),
+    ("arseniy", "Арсений", "Arseniy", "👦"),
+    ("kirill", "Кирилл", "Kirill", "🧒"),
+    ("ulyana", "Ульяна", "Ulyana", "👧"),
+    ("sophia", "София", "Sophia", "👧"),
+    ("granny", "Бабушка", "Granny", "👵"),
+    ("granddad", "Дедушка", "Granddad", "👴"),
+]
+
+COLORS = [
+    ("red", "red", "красный"), ("orange", "orange", "оранжевый"),
+    ("yellow", "yellow", "жёлтый"), ("green", "green", "зелёный"),
+    ("blue", "blue", "синий"), ("purple", "purple", "фиолетовый"),
+    ("pink", "pink", "розовый"), ("brown", "brown", "коричневый"),
+    ("white", "white", "белый"), ("black", "black", "чёрный"),
+]
+
+SHAPES = [
+    ("circle", "circle", "круг"), ("square", "square", "квадрат"),
+    ("triangle", "triangle", "треугольник"), ("star", "star", "звезда"),
+    ("heart", "heart", "сердце"), ("oval", "oval", "овал"),
+    ("rectangle", "rectangle", "прямоугольник"), ("diamond", "diamond", "ромб"),
+]
+
+# Picture-vocabulary topics: (key, EN word, RU word, emoji, image subject or None).
+# Card picture: assets/<topic>/<key>.png, word audio: assets/<topic>/{en,ru}_<key>.wav
+TOPICS = {
+    "weather": [
+        ("sun", "Sun", "Солнышко", "☀️", "smiling sun with soft rays"),
+        ("cloud", "Cloud", "Облачко", "☁️", "fluffy white cloud with a smiling face"),
+        ("rain", "Rain", "Дождик", "🌧️", "friendly rain cloud with falling raindrops"),
+        ("snow", "Snow", "Снег", "❄️", "smiling cloud with falling snowflakes"),
+        ("rainbow", "Rainbow", "Радуга", "🌈", "bright rainbow between two little clouds"),
+        ("storm", "Storm", "Гроза", "⛈️", "cloud with a lightning bolt, friendly not scary"),
+        ("wind", "Wind", "Ветер", "💨", "swirling wind gust with flying leaves"),
+        ("moon", "Moon", "Луна", "🌙", "sleepy crescent moon with little stars"),
+    ],
+    "fruits": [
+        ("apple", "Apple", "Яблоко", "🍎", None),
+        ("banana", "Banana", "Банан", "🍌", None),
+        ("orange", "Orange", "Апельсин", "🍊", None),
+        ("pear", "Pear", "Груша", "🍐", None),
+        ("strawberry", "Strawberry", "Клубника", "🍓", None),
+        ("watermelon", "Watermelon", "Арбуз", "🍉", "watermelon slice"),
+        ("grapes", "Grapes", "Виноград", "🍇", "bunch of grapes"),
+        ("lemon", "Lemon", "Лимон", "🍋", None),
+        ("cherry", "Cherry", "Вишня", "🍒", "pair of cherries on a stem"),
+        ("peach", "Peach", "Персик", "🍑", None),
+    ],
+    "toys": [
+        ("ball", "Ball", "Мячик", "⚽", "colorful striped bouncy ball"),
+        ("teddy", "Teddy bear", "Мишка", "🧸", "teddy bear"),
+        ("doll", "Doll", "Кукла", "🪆", "toy doll"),
+        ("blocks", "Blocks", "Кубики", "🧱", "stack of colorful toy building blocks"),
+        ("puzzle", "Puzzle", "Пазл", "🧩", "colorful jigsaw puzzle pieces"),
+        ("drum", "Drum", "Барабан", "🥁", "toy drum with drumsticks"),
+        ("balloon", "Balloon", "Шарик", "🎈", "red balloon on a string"),
+        ("robot", "Robot", "Робот", "🤖", "friendly toy robot"),
+    ],
+    "transport": [
+        ("car", "Car", "Машина", "🚗", None),
+        ("bus", "Bus", "Автобус", "🚌", None),
+        ("train", "Train", "Поезд", "🚂", "steam train with a happy face"),
+        ("plane", "Plane", "Самолёт", "✈️", "airplane"),
+        ("helicopter", "Helicopter", "Вертолёт", "🚁", None),
+        ("ship", "Ship", "Корабль", "🚢", "ship on little waves"),
+        ("bike", "Bicycle", "Велосипед", "🚲", "bicycle"),
+        ("tractor", "Tractor", "Трактор", "🚜", None),
+        ("firetruck", "Fire truck", "Пожарная машина", "🚒", "red fire truck"),
+        ("rocket", "Rocket", "Ракета", "🚀", "rocket flying among stars"),
+    ],
+    "food": [
+        ("bread", "Bread", "Хлеб", "🍞", "loaf of bread"),
+        ("milk", "Milk", "Молоко", "🥛", "glass of milk"),
+        ("porridge", "Porridge", "Каша", "🥣", "bowl of warm porridge with steam"),
+        ("egg", "Egg", "Яйцо", "🥚", None),
+        ("cheese", "Cheese", "Сыр", "🧀", "wedge of cheese with holes"),
+        ("soup", "Soup", "Суп", "🍲", "bowl of soup with a spoon"),
+        ("juice", "Juice", "Сок", "🧃", "juice box with a straw"),
+        ("cookie", "Cookie", "Печенье", "🍪", "chocolate chip cookie"),
+        ("pasta", "Pasta", "Макароны", "🍝", "plate of pasta"),
+        ("water", "Water", "Вода", "💧", "glass of water"),
+    ],
+    "emotions": [
+        ("happy", "Happy", "Весёлый", "😄", "with a big happy open-mouth smile"),
+        ("sad", "Sad", "Грустный", "😢", "sad with a teary eye and downturned mouth"),
+        ("angry", "Angry", "Сердитый", "😠", "angry with frowning eyebrows and puffed cheeks"),
+        ("surprised", "Surprised", "Удивлённый", "😮", "surprised with wide eyes and a round open mouth"),
+        ("sleepy", "Sleepy", "Сонный", "😴", "sleepy with heavy closed eyes and a little yawn"),
+        ("scared", "Scared", "Испуганный", "😨", "scared with wide worried eyes"),
+        ("silly", "Silly", "Смешной", "🤪", "silly with tongue sticking out and winking"),
+        ("loving", "Loving", "Ласковый", "🥰", "loving with heart-shaped eyes"),
+    ],
+}
+
+VOICE_FORMAT = "Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise."
+WAV_NOTE = ("The current file is a silent 0.05-second placeholder — the game detects it and speaks "
+            "with the device voice until you replace it. Keep the file name.")
+IMG_STYLE = ("flat vector illustration for a toddler learning game, thick soft outlines, bright cheerful "
+             "colors, big kind eyes, smiling, full body, centered on a plain white background, "
+             "square 1024x1024, no text, no watermark")
+OBJ_STYLE = ("flat vector illustration for a toddler learning game, thick soft outlines, bright cheerful "
+             "colors, a cute smiling kawaii face, centered on a plain white background, "
+             "square 1024x1024, no text, no watermark")
+EMO_STYLE = ("flat vector illustration for a toddler learning game, thick soft outlines, bright cheerful "
+             "colors, centered on a plain white background, square 1024x1024, no text, no watermark")
+
+# ---------------------------------------------------------------- placeholder bytes
+
+
+def silent_wav_bytes() -> bytes:
+    import io
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(44100)
+        w.writeframes(b"\x00\x00" * 2205)  # 0.05 s of silence
+    return buf.getvalue()
+
+
+def png_1x1_bytes(rgba: bytes) -> bytes:
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + ctype + data
+                + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF))
+
+    sig = b"\x89PNG\r\n\x1a\n"
+    ihdr = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+    idat = chunk(b"IDAT", zlib.compress(b"\x00" + rgba))  # filter byte + one RGBA pixel
+    return sig + ihdr + idat + chunk(b"IEND", b"")
+
+
+PNG_TRANSPARENT = png_1x1_bytes(b"\x00\x00\x00\x00")
+PNG_WHITE = png_1x1_bytes(b"\xff\xff\xff\xff")
+
+
+def jpeg_1x1_bytes() -> bytes:
+    """1x1 white JPEG via macOS `sips`; falls back to PNG bytes (browsers sniff content)."""
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            png = Path(td) / "w.png"
+            jpg = Path(td) / "w.jpeg"
+            png.write_bytes(PNG_WHITE)
+            subprocess.run(
+                ["sips", "-s", "format", "jpeg", str(png), "--out", str(jpg)],
+                check=True, capture_output=True,
+            )
+            return jpg.read_bytes()
+    except Exception:
+        print("warning: `sips` unavailable — using PNG bytes for .jpeg placeholders", file=sys.stderr)
+        return PNG_WHITE
+
+
+# ---------------------------------------------------------------- writing
+
+created, kept = [], []
+
+
+def put_media(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():  # never clobber a real (or already generated) asset
+        kept.append(path)
+        return
+    path.write_bytes(data)
+    created.append(path)
+
+
+def put_txt(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text.strip() + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    wav = silent_wav_bytes()
+    jpeg = jpeg_1x1_bytes()
+
+    # letters ------------------------------------------------------------
+    for ch in EN_LETTERS:
+        p = ASSETS / "letters" / "en" / f"{ch.lower()}.wav"
+        put_media(p, wav)
+        put_txt(p.with_name(p.name + ".txt"),
+                f'Voice recording (EN): the letter name "{ch}" — clear, cheerful, child-friendly.\n'
+                f"{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    for i, (ch, translit, name) in enumerate(RU_LETTERS, start=1):
+        p = ASSETS / "letters" / "ru" / f"{i:02d}_{translit}.wav"
+        put_media(p, wav)
+        put_txt(p.with_name(p.name + ".txt"),
+                f'Voice recording (RU): say "{name}" — the name of the letter «{ch}». '
+                f"Clear, cheerful, child-friendly.\n{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    # numbers ------------------------------------------------------------
+    for i, (en, ru) in enumerate(NUMBERS, start=1):
+        for lang, word in (("en", en), ("ru", ru)):
+            p = ASSETS / "numbers" / f"{lang}_{i:02d}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{word}" (the number {i}). '
+                    f"Clear, cheerful, child-friendly.\n{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    # animals ------------------------------------------------------------
+    for key, en, ru, emoji, sound in ANIMALS:
+        img = ASSETS / "animals" / f"{key}.png"
+        put_media(img, PNG_TRANSPARENT)
+        put_txt(img.with_name(img.name + ".txt"),
+                f'Image generation prompt: "Cute cartoon {en.lower()} ({ru}), {IMG_STYLE}."\n'
+                f"Replace this 1x1 placeholder PNG with the generated image, keeping the name "
+                f"'{key}.png'. Until replaced, the game shows the {emoji} emoji.")
+        snd = ASSETS / "animals" / f"{key}.wav"
+        put_media(snd, wav)
+        put_txt(snd.with_name(snd.name + ".txt"),
+                f"Animal sound: {sound}. Single clear call, 1–2 seconds, no music or background noise.\n"
+                f"Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine).\n{WAV_NOTE}")
+        photo = ASSETS / "animals" / f"{key}_photo.png"
+        put_media(photo, PNG_TRANSPARENT)
+        put_txt(photo.with_name(photo.name + ".txt"),
+                f"Real photo of a friendly-looking {en.lower()} ({ru}) — shown big when the card is "
+                f"tapped.\nUse a real photograph (or photo-realistic image): bright, clear, the animal "
+                f"large in the frame, square ~1024x1024.\nKeep the name '{key}_photo.png'. "
+                f"Until replaced, the game shows the {emoji} emoji.")
+
+    # family (always RU) ---------------------------------------------------
+    for key, ru, label, emoji in FAMILY:
+        img = ASSETS / "family" / f"{key}.jpeg"
+        put_media(img, jpeg)
+        put_txt(img.with_name(img.name + ".txt"),
+                f"Photo placeholder: put a real photo of {ru} ({label}) here, keeping the name "
+                f"'{key}.jpeg'.\nBest: square crop (1:1), face large and centered, good light, "
+                f"at least 512x512 px.\nUntil replaced, the game shows the {emoji} emoji.")
+        snd = ASSETS / "family" / f"{key}.wav"
+        put_media(snd, wav)
+        put_txt(snd.with_name(snd.name + ".txt"),
+                f"Voice recording (RU) for {ru} ({label}) — already recorded: copy your file here "
+                f"as '{key}.wav'.\nSuggested content: the person saying their name or a short "
+                f"greeting, 1–3 seconds. WAV format.\n{WAV_NOTE}")
+        avatar = ASSETS / "family" / f"{key}.png"
+        put_media(avatar, PNG_TRANSPARENT)
+        put_txt(avatar.with_name(avatar.name + ".txt"),
+                f"Card picture for {ru} ({label}): a cartoon avatar — e.g. cartoonify the photo "
+                f"'{key}.jpeg'.\nImage generation prompt: \"Cute cartoon portrait avatar of {label}, "
+                f"flat vector style, thick soft outlines, bright colors, smiling, plain white "
+                f"background, square 1024x1024, no text.\"\nThe real photo '{key}.jpeg' pops up big "
+                f"when the card is tapped. Until replaced, the game shows the {emoji} emoji.")
+
+    # colors ---------------------------------------------------------------
+    for key, en, ru in COLORS:
+        for lang, word in (("en", en), ("ru", ru)):
+            p = ASSETS / "colors" / f"{lang}_{key}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{word}" (the color {en}). '
+                    f"Clear, cheerful, child-friendly.\n{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    # shapes ---------------------------------------------------------------
+    for key, en, ru in SHAPES:
+        for lang, word in (("en", en), ("ru", ru)):
+            p = ASSETS / "shapes" / f"{lang}_{key}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{word}" (the shape {en}). '
+                    f"Clear, cheerful, child-friendly.\n{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    # picture-vocabulary topics ---------------------------------------------
+    for topic, items in TOPICS.items():
+        for key, en, ru, emoji, subject in items:
+            img = ASSETS / topic / f"{key}.png"
+            put_media(img, PNG_TRANSPARENT)
+            if topic == "emotions":
+                prompt = f"Cute round yellow smiley face, {subject} ({ru}), {EMO_STYLE}"
+            else:
+                prompt = f"Cute cartoon {subject or en.lower()} ({ru}), {OBJ_STYLE}"
+            put_txt(img.with_name(img.name + ".txt"),
+                    f'Image generation prompt: "{prompt}."\n'
+                    f"Replace this 1x1 placeholder PNG with the generated image, keeping the name "
+                    f"'{key}.png'. Until replaced, the game shows the {emoji} emoji.")
+            for lang, word in (("en", en), ("ru", ru)):
+                p = ASSETS / topic / f"{lang}_{key}.wav"
+                put_media(p, wav)
+                put_txt(p.with_name(p.name + ".txt"),
+                        f'Voice recording ({lang.upper()}): say "{word}" ({topic}: {en}). '
+                        f"Clear, cheerful, child-friendly.\n{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    # assets/README --------------------------------------------------------
+    put_txt(ASSETS / "README.md", """
+# Assets
+
+Every sound/image the game uses lives here next to a `<filename>.txt` that says
+what to record (for sounds) or gives an image-generation prompt (for pictures);
+family pictures are real photos instead.
+
+Placeholders are auto-detected by the game:
+
+- **silent 0.05 s `.wav`** → the game speaks with the device voice instead;
+- **1x1 px image** → the game shows an emoji instead.
+
+Replace a placeholder with a real file **of the same name** and the game picks it
+up automatically. To recreate missing placeholders (existing files are never
+overwritten): `python3 tools/generate_placeholders.py`
+""")
+
+    media = created + kept
+    wavs = sum(1 for p in media if p.suffix == ".wav")
+    imgs = sum(1 for p in media if p.suffix in (".png", ".jpeg"))
+    print(f"assets: {wavs} wav + {imgs} images ({len(created)} created, {len(kept)} kept existing)")
+
+
+if __name__ == "__main__":
+    main()

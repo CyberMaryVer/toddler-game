@@ -1,0 +1,3 @@
+Real photo of a friendly-looking cat (Кошка) — shown big when the card is tapped.
+Use a real photograph (or photo-realistic image): bright, clear, the animal large in the frame, square ~1024x1024.
+Keep the name 'cat_photo.png'. Until replaced, the game shows the 🐱 emoji.
