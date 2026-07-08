@@ -771,6 +771,7 @@ genStyle.addEventListener('change', () => {
 // (big on-click picture). Either or both; remembered across reloads (default both).
 const genUpdateIcon = document.getElementById('genUpdateIcon');
 const genUpdateImage = document.getElementById('genUpdateImage');
+const genAddVariant = document.getElementById('genAddVariant');
 const LS_UPDATE_ICON = 'fe-update-icon';
 const LS_UPDATE_IMAGE = 'fe-update-image';
 if (genUpdateIcon) {
@@ -803,10 +804,9 @@ syncSaveScopeForCategory(); // initial
 prefillPrompt(); // initial fill
 
 
-// Re-encode any image blob (often JPEG from the model) to a real PNG so the
-// saved <key>.png is a valid PNG, not JPEG bytes wearing a .png name.
-async function blobToPng(blob) {
-  if (blob && blob.type === 'image/png') return blob;
+// Re-encode an image blob to the target format, downscaled to maxDim so the
+// game never ships megabyte-sized files: icons → PNG ≤512px, photos → JPEG ≤800px.
+async function encodeImage(blob, { type = 'image/png', maxDim = 512, quality = 0.85 } = {}) {
   const url = URL.createObjectURL(blob);
   try {
     const img = await new Promise((resolve, reject) => {
@@ -815,14 +815,25 @@ async function blobToPng(blob) {
       i.onerror = reject;
       i.src = url;
     });
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    canvas.getContext('2d').drawImage(img, 0, 0);
-    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d');
+    if (type === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => canvas.toBlob(resolve, type, quality));
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// Fresh copy of the game's image manifest (variants per item)
+async function fetchManifest() {
+  try {
+    const r = await fetch('/toddler-game/assets/manifest.json?_=' + Date.now());
+    return r.ok ? await r.json() : {};
+  } catch (e) { return {}; }
 }
 
 async function fetchModels() {
@@ -985,34 +996,55 @@ btnSaveGen.addEventListener('click', async () => {
     return;
   }
 
-  // Strip any extension the user typed; the game always loads PNG.
+  // Strip any extension the user typed.
   const key = itemKey.replace(/\.(png|jpe?g|webp)$/i, '');
-  // Write to whichever slots are ticked. Icon = <key>.png (button),
-  // Image = <key>_photo.png (big on-click picture). They are separate files, so
-  // each can be updated or reset on its own.
-  const targets = [];
-  // colors/shapes have an intrinsic icon (swatch/shape) — never write <key>.png for them.
-  if (!isIntrinsicCat(category) && genUpdateIcon && genUpdateIcon.checked) targets.push(`${key}.png`);
-  if (genUpdateImage && genUpdateImage.checked) targets.push(`${key}_photo.png`);
-  if (targets.length === 0) {
-    showToast('Tick “Update icon” and/or “Update image” first', 'error');
-    return;
-  }
-  const pngBlob = await blobToPng(currentGenBlob);
-
+  // Build the target files: icon = <key>.png ≤512px; photo = <key>_photo.jpg
+  // ≤800px JPEG — either overwriting the main one or added as a new variant
+  // (the game shows a random variant per tap; up to 5 per word).
+  const targets = []; // {fname, blob}
   try {
     btnSaveGen.disabled = true;
-    for (const fname of targets) {
+
+    // colors/shapes have an intrinsic icon (swatch/shape) — never write <key>.png for them.
+    if (!isIntrinsicCat(category) && genUpdateIcon && genUpdateIcon.checked) {
+      targets.push({ fname: `${key}.png`, blob: await encodeImage(currentGenBlob, { type: 'image/png', maxDim: 512 }) });
+    }
+    if (genUpdateImage && genUpdateImage.checked) {
+      const photoBlob = await encodeImage(currentGenBlob, { type: 'image/jpeg', maxDim: 800, quality: 0.85 });
+      let photoName = `${key}_photo.jpg`;
+      if (genAddVariant && genAddVariant.checked) {
+        const manifest = await fetchManifest();
+        const existing = (manifest[category] && manifest[category][key]) || [];
+        if (existing.length >= 5) {
+          showToast('This item already has 5 pictures — delete one first (× on a thumbnail).', 'error');
+          btnSaveGen.disabled = false;
+          return;
+        }
+        if (existing.length > 0) {
+          for (let n = 2; n <= 9; n++) {
+            if (!existing.some((f) => f.includes(`_photo_${n}.`))) { photoName = `${key}_photo_${n}.jpg`; break; }
+          }
+        }
+      }
+      targets.push({ fname: photoName, blob: photoBlob });
+    }
+    if (targets.length === 0) {
+      showToast('Tick “Update icon” and/or “Update image” first', 'error');
+      btnSaveGen.disabled = false;
+      return;
+    }
+
+    for (const t of targets) {
       const formData = new FormData();
       formData.append('category', category);
-      formData.append('image', pngBlob, fname);
+      formData.append('image', t.blob, t.fname);
       const response = await fetch('http://localhost:3042/upload', { method: 'POST', body: formData });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.message || 'Server returned an error');
       }
     }
-    showToast(`Saved to assets/${category}/ (${targets.join(', ')})`, 'success');
+    showToast(`Saved to assets/${category}/ (${targets.map((t) => t.fname).join(', ')})`, 'success');
     renderCurrentAssets(); // reflect the just-saved image in the thumbnails
   } catch (err) {
     console.error(err);
@@ -1309,9 +1341,8 @@ async function renderCurrentAssets() {
   const base = `/toddler-game/assets/${cat}/${key}`;
   const bust = '?_=' + Date.now(); // reflect the latest save/reset, not a cached copy
   const btnUrl = `${base}.png`;
-  const openUrl = `${base}_photo.png`;
 
-  const [btnReal, openReal] = await Promise.all([probeImage(btnUrl + bust), probeImage(openUrl + bust)]);
+  const [btnReal, manifest] = await Promise.all([probeImage(btnUrl + bust), fetchManifest()]);
   if (token !== caRenderToken) return; // a newer render superseded this one
   currentAssets.innerHTML = '';
 
@@ -1324,14 +1355,44 @@ async function renderCurrentAssets() {
     buttonImg ? () => revertSlot('button') : null,
   ));
 
-  // On click: shows <key>_photo.png (independent of the icon), else emoji/swatch/shape.
-  const openImg = openReal ? openUrl + bust : null;
-  currentAssets.appendChild(makeThumb(
-    'On click',
-    openImg,
-    fallbackNode(item, cat),
-    openImg ? () => revertSlot('opened') : null,
-  ));
+  // On-click pictures: every variant from the manifest, each individually deletable.
+  const variants = (manifest[cat] && manifest[cat][key]) || [];
+  if (variants.length === 0) {
+    currentAssets.appendChild(makeThumb('On click', null, fallbackNode(item, cat), null));
+  } else {
+    variants.forEach((fname, i) => {
+      currentAssets.appendChild(makeThumb(
+        variants.length > 1 ? `On click ${i + 1}/${variants.length}` : 'On click',
+        `/toddler-game/assets/${cat}/${fname}${bust}`,
+        fallbackNode(item, cat),
+        () => deleteVariant(fname),
+      ));
+    });
+  }
+}
+
+async function deleteVariant(fname) {
+  const category = genCategory.value;
+  const key = genItemKey.value;
+  const ok = await confirmDialog(
+    `Delete the picture "${fname}" (${category}/${key})? The game will use the remaining pictures, or the default if none are left. This cannot be undone.`,
+    'Delete'
+  );
+  if (!ok) return;
+  try {
+    const res = await fetch('http://localhost:3042/delete-variant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category, key, file: fname })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Delete failed');
+    showToast(`Deleted ${fname}`, 'success');
+    renderCurrentAssets();
+  } catch (err) {
+    console.error(err);
+    showToast('Delete: ' + err.message, 'error');
+  }
 }
 
 async function revertSlot(slot, opts = {}) {

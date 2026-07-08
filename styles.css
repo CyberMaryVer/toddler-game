@@ -470,3 +470,85 @@ main {
   0%   { transform: translate(-50%, -50%) scale(0.6) rotate(0deg); opacity: 1; }
   100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.4) rotate(40deg); opacity: 0; }
 }
+
+/* ---------- parent panel (long-press the title) ---------- */
+
+.parent-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(18, 22, 38, 0.55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.parent-card {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 22px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+.parent-card h2 { margin: 0 0 4px; font-size: 22px; }
+
+.parent-btn {
+  padding: 14px;
+  border-radius: 16px;
+  background: #4dabf7;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: 0 4px 0 rgba(70, 90, 120, 0.25);
+}
+.parent-btn:disabled { opacity: 0.6; }
+.parent-btn-light { background: #eef3f8; color: #3b3b4f; }
+
+.parent-status { font-size: 14px; color: #5b6472; min-height: 18px; }
+
+.parent-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  font-size: 18px;
+  font-weight: 700;
+  color: #5b6472;
+}
+
+/* ---------- drawing & coloring on vertical phones ---------- */
+@media (max-width: 560px) {
+  /* hand-drawing: canvas fills the height, tools in one bottom toolbar */
+  .draw-vertical { gap: 8px; }
+  .draw-vertical .draw-stage { width: 100%; max-width: none; padding: 4px; border-radius: 18px; }
+  .draw-toolbar { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .draw-toolbar .palette-row,
+  .draw-toolbar .picture-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    padding: 2px 4px 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .draw-toolbar .palette-row::-webkit-scrollbar,
+  .draw-toolbar .picture-row::-webkit-scrollbar { display: none; }
+  .draw-toolbar .pswatch,
+  .draw-toolbar .picture-row button { flex-shrink: 0; }
+
+  /* tap-coloring: edge-to-edge picture, slimmer palette */
+  .coloring-stage { max-width: none; padding: 8px; border-radius: 18px; }
+  .pswatch { width: 40px; height: 40px; }
+  .palette-row { gap: 8px; }
+}

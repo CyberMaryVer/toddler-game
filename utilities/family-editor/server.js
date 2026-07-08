@@ -16,6 +16,40 @@ app.use(express.json());
 const EDITOR_ENABLED = process.env.ENABLE_EDITOR !== '0';
 const GAME_ROOT = path.join(__dirname, '../../');
 
+// ------------------------------------------------------------------ manifest
+// assets/manifest.json lists the real pop-up pictures (incl. variants) per item.
+// Mirrors tools/build_manifest.py; rebuilt at startup and after every save/delete
+// so the game always sees fresh data (important with the persistent assets volume).
+const MANIFEST_CATS = ['animals', 'colors', 'shapes', 'weather', 'fruits', 'toys', 'transport', 'food', 'emotions'];
+const PHOTO_RE = /^(.+?)_photo(?:_(\d+))?\.(?:png|jpe?g|webp)$/i;
+
+function rebuildManifest() {
+  const manifest = {};
+  for (const cat of MANIFEST_CATS) {
+    const dir = path.join(GAME_ROOT, 'assets', cat);
+    if (!fs.existsSync(dir)) continue;
+    const perKey = {};
+    for (const name of fs.readdirSync(dir).sort()) {
+      const m = name.match(PHOTO_RE);
+      if (!m) continue;
+      try { if (fs.statSync(path.join(dir, name)).size <= 1024) continue; } catch (e) { continue; }
+      const key = m[1], n = parseInt(m[2] || '0', 10);
+      (perKey[key] = perKey[key] || []).push([n, name]);
+    }
+    if (Object.keys(perKey).length) {
+      manifest[cat] = {};
+      for (const key of Object.keys(perKey).sort()) {
+        manifest[cat][key] = perKey[key].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map((e) => e[1]);
+      }
+    }
+  }
+  fs.writeFileSync(path.join(GAME_ROOT, 'assets', 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+  return manifest;
+}
+rebuildManifest();
+
+const SAFE_NAME = /^[a-z0-9_]+$/i; // category & key sanitizer (no path tricks)
+
 app.use('/toddler-game', express.static(GAME_ROOT));
 if (EDITOR_ENABLED) {
   app.use(express.static(path.join(__dirname))); // editor UI at /
@@ -66,6 +100,7 @@ app.post('/upload', upload.fields([{ name: 'image', maxCount: 1 }, { name: 'audi
         if (fs.existsSync(stray)) { fs.unlinkSync(stray); console.log('Removed stray', stray); }
       });
     }
+    rebuildManifest();
     res.status(200).json({ message: 'Files saved successfully!' });
   } catch (error) {
     console.error(error);
@@ -96,29 +131,60 @@ app.post('/revert', (req, res) => {
       if (isRealImage(btnP) && !isRealImage(openP)) fs.copyFileSync(btnP, openP);
     }
 
-    // Two slots the game may load for a key: <key>.png (button icon) and
-    // <key>_photo.png (opened pop-up). `slot` picks which to reset to placeholder.
-    const groups = {
-      button: { png: `${key}.png`, strays: [`${key}.jpeg`, `${key}.jpg`, `${key}.webp`] },
-      opened: { png: `${key}_photo.png`, strays: [`${key}_photo.jpeg`, `${key}_photo.jpg`, `${key}_photo.webp`] },
-    };
+    if (!SAFE_NAME.test(category) || !SAFE_NAME.test(key)) {
+      return res.status(400).json({ message: 'bad category/key' });
+    }
+    // Slots: <key>.png = button icon; <key>_photo*(jpg/png) = pop-up pictures.
+    const restored = [], removed = [];
     const which = slot === 'button' ? ['button'] : slot === 'opened' ? ['opened'] : ['button', 'opened'];
 
-    const restored = [], removed = [];
-    which.forEach((g) => {
-      fs.writeFileSync(path.join(dir, groups[g].png), PLACEHOLDER_PNG);
-      restored.push(groups[g].png);
-      groups[g].strays.forEach((f) => {
+    if (which.includes('button')) {
+      fs.writeFileSync(path.join(dir, `${key}.png`), PLACEHOLDER_PNG);
+      restored.push(`${key}.png`);
+      [`${key}.jpeg`, `${key}.jpg`, `${key}.webp`].forEach((f) => {
         const p = path.join(dir, f);
         if (fs.existsSync(p)) { fs.unlinkSync(p); removed.push(f); }
       });
-    });
+    }
+    if (which.includes('opened')) {
+      // remove ALL pop-up variants for this key
+      for (const name of fs.readdirSync(dir)) {
+        const m = name.match(PHOTO_RE);
+        if (m && m[1] === key) { fs.unlinkSync(path.join(dir, name)); removed.push(name); }
+      }
+      fs.writeFileSync(path.join(dir, `${key}_photo.png`), PLACEHOLDER_PNG);
+      restored.push(`${key}_photo.png`);
+    }
 
+    rebuildManifest();
     console.log(`Reverted ${category}/${key} [${slot}] -> placeholder. Removed:`, removed);
     res.status(200).json({ message: 'Reverted to default', restored, removed });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Failed to revert.', error: error.message });
+  }
+});
+
+// Delete one pop-up picture variant (the × on a thumbnail in the editor)
+app.post('/delete-variant', (req, res) => {
+  try {
+    const { category, key, file } = req.body || {};
+    if (!category || !key || !file || !SAFE_NAME.test(category) || !SAFE_NAME.test(key)) {
+      return res.status(400).json({ message: 'category, key and file are required' });
+    }
+    const m = String(file).match(PHOTO_RE);
+    if (!m || m[1] !== key || file.includes('/') || file.includes('..')) {
+      return res.status(400).json({ message: 'file must be a _photo variant of this key' });
+    }
+    const p = path.join(GAME_ROOT, 'assets', category, file);
+    if (!fs.existsSync(p)) return res.status(404).json({ message: 'file not found' });
+    fs.unlinkSync(p);
+    rebuildManifest();
+    console.log(`Deleted variant ${category}/${file}`);
+    res.status(200).json({ message: 'Deleted' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Failed to delete.', error: error.message });
   }
 });
 

@@ -1,0 +1,267 @@
+{
+ "animals": {
+  "bee": [
+   "bee_photo.jpg"
+  ],
+  "cat": [
+   "cat_photo.jpg"
+  ],
+  "cow": [
+   "cow_photo.jpg"
+  ],
+  "dog": [
+   "dog_photo.jpg"
+  ],
+  "elephant": [
+   "elephant_photo.jpg"
+  ],
+  "frog": [
+   "frog_photo.jpg"
+  ],
+  "horse": [
+   "horse_photo.jpg"
+  ],
+  "monkey": [
+   "monkey_photo.jpg"
+  ],
+  "mouse": [
+   "mouse_photo.jpg"
+  ],
+  "rabbit": [
+   "rabbit_photo.jpg"
+  ]
+ },
+ "colors": {
+  "black": [
+   "black_photo.jpg"
+  ],
+  "blue": [
+   "blue_photo.jpg"
+  ],
+  "brown": [
+   "brown_photo.jpg"
+  ],
+  "green": [
+   "green_photo.jpg"
+  ],
+  "orange": [
+   "orange_photo.jpg"
+  ],
+  "pink": [
+   "pink_photo.jpg"
+  ],
+  "purple": [
+   "purple_photo.jpg"
+  ],
+  "red": [
+   "red_photo.jpg"
+  ],
+  "white": [
+   "white_photo.jpg"
+  ],
+  "yellow": [
+   "yellow_photo.jpg"
+  ]
+ },
+ "shapes": {
+  "circle": [
+   "circle_photo.jpg"
+  ],
+  "diamond": [
+   "diamond_photo.jpg"
+  ],
+  "heart": [
+   "heart_photo.jpg"
+  ],
+  "oval": [
+   "oval_photo.jpg"
+  ],
+  "rectangle": [
+   "rectangle_photo.jpg"
+  ],
+  "square": [
+   "square_photo.jpg"
+  ],
+  "star": [
+   "star_photo.jpg"
+  ],
+  "triangle": [
+   "triangle_photo.jpg"
+  ]
+ },
+ "weather": {
+  "cloud": [
+   "cloud_photo.jpg"
+  ],
+  "moon": [
+   "moon_photo.jpg"
+  ],
+  "rain": [
+   "rain_photo.jpg",
+   "rain_photo_0.jpg"
+  ],
+  "rainbow": [
+   "rainbow_photo.jpg"
+  ],
+  "snow": [
+   "snow_photo.jpg"
+  ],
+  "storm": [
+   "storm_photo.jpg"
+  ],
+  "sun": [
+   "sun_photo.jpg"
+  ],
+  "wind": [
+   "wind_photo.jpg"
+  ]
+ },
+ "fruits": {
+  "apple": [
+   "apple_photo.jpg"
+  ],
+  "banana": [
+   "banana_photo.jpg"
+  ],
+  "cherry": [
+   "cherry_photo.jpg"
+  ],
+  "grapes": [
+   "grapes_photo.jpg"
+  ],
+  "lemon": [
+   "lemon_photo.jpg"
+  ],
+  "orange": [
+   "orange_photo.jpg"
+  ],
+  "peach": [
+   "peach_photo.jpg"
+  ],
+  "pear": [
+   "pear_photo.jpg"
+  ],
+  "strawberry": [
+   "strawberry_photo.jpg"
+  ],
+  "watermelon": [
+   "watermelon_photo.jpg"
+  ]
+ },
+ "toys": {
+  "ball": [
+   "ball_photo.jpg"
+  ],
+  "balloon": [
+   "balloon_photo.jpg"
+  ],
+  "blocks": [
+   "blocks_photo.jpg"
+  ],
+  "doll": [
+   "doll_photo.jpg"
+  ],
+  "drum": [
+   "drum_photo.jpg"
+  ],
+  "puzzle": [
+   "puzzle_photo.jpg"
+  ],
+  "robot": [
+   "robot_photo.jpg"
+  ],
+  "teddy": [
+   "teddy_photo.jpg"
+  ]
+ },
+ "transport": {
+  "bike": [
+   "bike_photo.jpg"
+  ],
+  "bus": [
+   "bus_photo.jpg"
+  ],
+  "car": [
+   "car_photo.jpg"
+  ],
+  "firetruck": [
+   "firetruck_photo.jpg"
+  ],
+  "helicopter": [
+   "helicopter_photo.jpg"
+  ],
+  "plane": [
+   "plane_photo.jpg"
+  ],
+  "rocket": [
+   "rocket_photo.jpg"
+  ],
+  "ship": [
+   "ship_photo.jpg"
+  ],
+  "tractor": [
+   "tractor_photo.jpg"
+  ],
+  "train": [
+   "train_photo.jpg"
+  ]
+ },
+ "food": {
+  "bread": [
+   "bread_photo.jpg"
+  ],
+  "cheese": [
+   "cheese_photo.jpg"
+  ],
+  "cookie": [
+   "cookie_photo.jpg"
+  ],
+  "egg": [
+   "egg_photo.jpg"
+  ],
+  "juice": [
+   "juice_photo.jpg"
+  ],
+  "milk": [
+   "milk_photo.jpg"
+  ],
+  "pasta": [
+   "pasta_photo.jpg"
+  ],
+  "porridge": [
+   "porridge_photo.jpg"
+  ],
+  "soup": [
+   "soup_photo.jpg"
+  ],
+  "water": [
+   "water_photo.jpg"
+  ]
+ },
+ "emotions": {
+  "angry": [
+   "angry_photo.jpg"
+  ],
+  "happy": [
+   "happy_photo.jpg"
+  ],
+  "loving": [
+   "loving_photo.jpg"
+  ],
+  "sad": [
+   "sad_photo.jpg"
+  ],
+  "scared": [
+   "scared_photo.jpg"
+  ],
+  "silly": [
+   "silly_photo.jpg"
+  ],
+  "sleepy": [
+   "sleepy_photo.jpg"
+  ],
+  "surprised": [
+   "surprised_photo.jpg"
+  ]
+ }
+}

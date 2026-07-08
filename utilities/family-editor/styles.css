@@ -1185,3 +1185,7 @@ textarea.input-control {
 .tpl-actions { display: flex; gap: 0.5rem; margin: 0.6rem 0 0.3rem; }
 .tpl-actions .btn-primary { flex: 1; padding: 0.55rem; }
 .tpl-actions .btn-secondary-save { flex: 1; padding: 0.55rem; }
+
+/* variant thumbnails can be up to 5 + button icon — wrap nicely */
+.current-assets { flex-wrap: wrap; }
+.save-scope-variant { margin-top: 0.5rem; background: rgba(79, 70, 229, 0.05); }

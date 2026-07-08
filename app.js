@@ -173,7 +173,9 @@ function hideBig() {
 }
 
 let bigTimer = null;
-function showBig(node) {
+const BIG_IMG_HOLD = 10000; // picture pop-ups linger 10 s (tap to close sooner)
+function showBig(node, holdMs) {
+  const hold = holdMs || 1100;
   const o = document.getElementById('bigOverlay');
   o.innerHTML = '';
   o.appendChild(node);
@@ -181,10 +183,10 @@ function showBig(node) {
   o.classList.remove('show', 'hide');
   void o.offsetWidth; // restart the pop-in animation
   o.classList.add('show');
-  
-  bigHideTime = Date.now() + 1100;
+
+  bigHideTime = Date.now() + hold;
   clearTimeout(bigTimer);
-  bigTimer = setTimeout(hideBig, 1100);
+  bigTimer = setTimeout(hideBig, hold);
 }
 
 function fireTap(btn, e, onTap) {
@@ -193,6 +195,7 @@ function fireTap(btn, e, onTap) {
   btn.classList.add('pop-anim');
   const r = btn.getBoundingClientRect();
   sparkle(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  if (navigator.vibrate) navigator.vibrate(12); // gentle haptic tick on Android
   popSound();
   onTap();
 }
@@ -240,6 +243,33 @@ function makeTappable(btn, onTap) {
 
 /* Warm the cache for a pop-up image so tapping shows it instantly instead of
    flashing the emoji/swatch first while it loads. */
+/* ---------- image manifest: which pop-up pictures exist, incl. variants ----------
+   assets/manifest.json lists <key>_photo(.jpg) files per category — up to 5
+   alternative pictures per word. Built by tools/build_manifest.py and rebuilt
+   by the editor server after every save. */
+let MANIFEST = null;
+const lastVariant = new Map();
+
+function variantSrcs(cat, key) {
+  const files = MANIFEST && MANIFEST[cat] && MANIFEST[cat][key];
+  if (files && files.length) return files.map((f) => `assets/${cat}/${f}`);
+  // manifest not loaded (yet) — try the common single-photo names directly
+  return [`assets/${cat}/${key}_photo.jpg`, `assets/${cat}/${key}_photo.png`];
+}
+
+/* random variant per tap, never the same one twice in a row */
+function pickVariant(cat, key) {
+  const srcs = variantSrcs(cat, key);
+  if (srcs.length <= 1) return srcs;
+  const id = cat + '/' + key;
+  let pick;
+  do { pick = srcs[Math.floor(Math.random() * srcs.length)]; } while (pick === lastVariant.get(id));
+  lastVariant.set(id, pick);
+  return [pick, ...srcs.filter((s) => s !== pick)]; // chosen first, rest as fallback
+}
+
+function warmVariants(cat, key) { variantSrcs(cat, key).forEach(warm); }
+
 const preloadCache = new Map();
 function warm(url) {
   if (!url || preloadCache.has(url)) return;
@@ -361,9 +391,9 @@ function renderAnimals() {
     b.appendChild(el('div', 'caption', a[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/animals/${a.key}.wav`, state.lang === 'ru' ? a.ruSay : a.enSay, state.lang);
-      showBig(imgOrEmoji([`assets/animals/${a.key}_photo.png`], a.emoji));
+      showBig(imgOrEmoji(pickVariant('animals', a.key), a.emoji), BIG_IMG_HOLD);
     });
-    warm(`assets/animals/${a.key}_photo.png`);
+    warmVariants('animals', a.key);
     g.appendChild(b);
   });
 }
@@ -378,7 +408,7 @@ function renderFamily() {
     b.appendChild(el('div', 'caption', p.ru));
     makeTappable(b, () => {
       playVoice(`assets/family/${p.key}.wav`, p.ru, 'ru');
-      showBig(imgOrEmoji(`assets/family/${p.key}.jpeg`, p.emoji, 'cover'));
+      showBig(imgOrEmoji(`assets/family/${p.key}.jpeg`, p.emoji, 'cover'), BIG_IMG_HOLD);
     });
     warm(`assets/family/${p.key}.jpeg`);
     g.appendChild(b);
@@ -399,9 +429,9 @@ function renderColors() {
       const big = el('div', 'big-swatch' + (c.light ? ' swatch-light' : ''));
       big.style.background = c.hex;
       // show a saved picture on click if there is one, otherwise the big swatch
-      showBig(imgOrEmoji([`assets/colors/${c.key}_photo.png`], big));
+      showBig(imgOrEmoji(pickVariant('colors', c.key), big), BIG_IMG_HOLD);
     });
-    warm(`assets/colors/${c.key}_photo.png`);
+    warmVariants('colors', c.key);
     g.appendChild(b);
   });
 }
@@ -439,9 +469,9 @@ function renderShapes() {
     makeTappable(b, () => {
       playVoice(`assets/shapes/${state.lang}_${s.key}.wav`, s[state.lang], state.lang);
       // show a saved picture on click if there is one, otherwise the big shape
-      showBig(imgOrEmoji([`assets/shapes/${s.key}_photo.png`], el('div', 'big-shape', shapeSVG(s.key, s.color))));
+      showBig(imgOrEmoji(pickVariant('shapes', s.key), el('div', 'big-shape', shapeSVG(s.key, s.color))), BIG_IMG_HOLD);
     });
-    warm(`assets/shapes/${s.key}_photo.png`);
+    warmVariants('shapes', s.key);
     g.appendChild(b);
   });
 }
@@ -457,9 +487,9 @@ function renderVocab(topic) {
     b.appendChild(el('div', 'caption', item[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/${topic}/${state.lang}_${item.key}.wav`, item[state.lang], state.lang);
-      showBig(imgOrEmoji([`assets/${topic}/${item.key}_photo.png`], item.emoji));
+      showBig(imgOrEmoji(pickVariant(topic, item.key), item.emoji), BIG_IMG_HOLD);
     });
-    warm(`assets/${topic}/${item.key}_photo.png`);
+    warmVariants(topic, item.key);
     g.appendChild(b);
   });
 }
@@ -471,11 +501,11 @@ function nextPeek() {
   if (!peekBag.length) {
     peekBag = [
       ...DATA.family.map((p) => ({
-        img: `assets/family/${p.key}.jpeg`, emoji: p.emoji,
+        srcs: () => [`assets/family/${p.key}.jpeg`], emoji: p.emoji,
         play: () => playVoice(`assets/family/${p.key}.wav`, p.ru, 'ru'),
       })),
       ...DATA.animals.map((a) => ({
-        img: `assets/animals/${a.key}_photo.png`, emoji: a.emoji,
+        srcs: () => pickVariant('animals', a.key), emoji: a.emoji,
         play: () => playVoice(`assets/animals/${a.key}.wav`, state.lang === 'ru' ? a.ruSay : a.enSay, state.lang),
       })),
     ];
@@ -503,7 +533,7 @@ function renderPeekaboo() {
       const c = nextPeek();
       const back = door.querySelector('.door-back');
       back.innerHTML = '';
-      back.appendChild(imgOrEmoji(c.img, c.emoji, 'cover'));
+      back.appendChild(imgOrEmoji(c.srcs(), c.emoji, 'cover'));
       c.play();
       door.classList.add('open');
       setTimeout(() => door.classList.remove('open'), 2600);
@@ -704,7 +734,10 @@ const HAND_PATH = 'M108 332 L92 210 L76 158 Q70 134 88 131 Q106 132 102 150 L108
 const drawTool = { type: 'marker', color: '#e53935', stamp: '⭐' };
 
 function renderDrawing() {
-  const wrap = el('div', 'coloring-wrap');
+  // On phones the canvas fills the screen height and the tools collapse into a
+  // compact bottom toolbar (thumb-reachable); on wide screens tools stay around it.
+  const vertical = window.matchMedia('(max-width: 560px)').matches;
+  const wrap = el('div', 'coloring-wrap' + (vertical ? ' draw-vertical' : ''));
 
   let stampsRow;
   const pal = paletteRow(drawTool.type === 'marker' ? drawTool.color : null, (c) => {
@@ -712,12 +745,10 @@ function renderDrawing() {
     drawTool.color = c.hex;
     stampsRow.querySelectorAll('button').forEach((x) => x.classList.remove('selected'));
   });
-  wrap.appendChild(pal);
 
   const stage = el('div', 'draw-stage');
   const canvas = document.createElement('canvas');
   stage.appendChild(canvas);
-  wrap.appendChild(stage);
 
   stampsRow = el('div', 'picture-row stamps-row');
   STAMPS.forEach((s) => {
@@ -734,14 +765,29 @@ function renderDrawing() {
   const reset = el('button', '', '↺');
   reset.setAttribute('aria-label', 'Clear drawing');
   stampsRow.appendChild(reset);
-  wrap.appendChild(stampsRow);
+
+  if (vertical) {
+    const toolbar = el('div', 'draw-toolbar');
+    toolbar.append(pal, stampsRow);
+    wrap.append(stage, toolbar);
+  } else {
+    wrap.append(pal, stage, stampsRow);
+  }
 
   $screen.appendChild(wrap);
 
   // size the canvas now that it is in the document
   const dpr = window.devicePixelRatio || 1;
-  const cssW = Math.min(stage.clientWidth - 24, 616);
-  const cssH = Math.max(300, Math.min(Math.round(cssW * 1.1), window.innerHeight - 330));
+  let cssW, cssH;
+  if (vertical) {
+    cssW = stage.clientWidth - 8;
+    const toolbar = wrap.querySelector('.draw-toolbar');
+    const free = window.innerHeight - stage.getBoundingClientRect().top - toolbar.offsetHeight - 20;
+    cssH = Math.max(320, free);
+  } else {
+    cssW = Math.min(stage.clientWidth - 24, 616);
+    cssH = Math.max(300, Math.min(Math.round(cssW * 1.1), window.innerHeight - 330));
+  }
   canvas.style.width = cssW + 'px';
   canvas.style.height = cssH + 'px';
   canvas.width = Math.round(cssW * dpr);
@@ -886,6 +932,129 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
     hideBig();
   });
 })();
+
+/* ---------- keep the screen awake while playing (https only) ---------- */
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch (e) { /* not critical */ }
+}
+document.addEventListener('pointerdown', keepAwake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+
+/* ---------- auto-refresh once when a new version takes over ---------- */
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !window.__reloadedForUpdate) {
+      window.__reloadedForUpdate = true;
+      location.reload();
+    }
+  });
+}
+
+/* ---------- parent panel (long-press the title 2.5 s) ---------- */
+
+function allAssetUrls() {
+  const urls = [];
+  DATA.lettersEn.forEach((ch) => urls.push(`assets/letters/en/${ch.toLowerCase()}.wav`));
+  DATA.lettersRu.forEach((l, i) => urls.push(`assets/letters/ru/${pad2(i + 1)}_${l[1]}.wav`));
+  for (let n = 1; n <= 10; n++) urls.push(`assets/numbers/en_${pad2(n)}.wav`, `assets/numbers/ru_${pad2(n)}.wav`);
+  DATA.colors.forEach((c) => urls.push(`assets/colors/en_${c.key}.wav`, `assets/colors/ru_${c.key}.wav`));
+  DATA.shapes.forEach((s) => urls.push(`assets/shapes/en_${s.key}.wav`, `assets/shapes/ru_${s.key}.wav`));
+  for (const [topic, items] of Object.entries(DATA.topics)) {
+    items.forEach((it) => urls.push(
+      `assets/${topic}/en_${it.key}.wav`, `assets/${topic}/ru_${it.key}.wav`, `assets/${topic}/${it.key}.png`));
+  }
+  DATA.animals.forEach((a) => urls.push(`assets/animals/${a.key}.wav`, `assets/animals/${a.key}.png`));
+  DATA.family.forEach((p) => urls.push(`assets/family/${p.key}.wav`, `assets/family/${p.key}.png`, `assets/family/${p.key}.jpeg`));
+  if (MANIFEST) {
+    for (const [cat, items] of Object.entries(MANIFEST)) {
+      for (const files of Object.values(items)) files.forEach((f) => urls.push(`assets/${cat}/${f}`));
+    }
+  }
+  return [...new Set(urls)];
+}
+
+/* fetches everything through the service worker so it all lands in the offline
+   cache; safe to re-run (already-cached files are near-instant) */
+async function downloadAll(onProgress) {
+  const queue = allAssetUrls();
+  const total = queue.length;
+  let done = 0, failed = 0, bytes = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (queue.length) {
+      const u = queue.shift();
+      try {
+        const r = await fetch(u);
+        if (r.ok) bytes += (await r.blob()).size; else failed++;
+      } catch (e) { failed++; }
+      done++;
+      onProgress(done, total, failed, bytes);
+    }
+  }));
+  if (failed < total / 4) localStorage.setItem('tg-offline-date', new Date().toISOString().slice(0, 10));
+  return { total, failed, bytes };
+}
+
+function openParentPanel() {
+  if (document.querySelector('.parent-overlay')) return;
+  const appV = ((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/v=(\d+)/);
+  const ov = el('div', 'parent-overlay');
+  const card = el('div', 'parent-card');
+  card.appendChild(el('h2', '', state.lang === 'ru' ? 'Для родителей' : 'Parents'));
+
+  const dlBtn = el('button', 'parent-btn', state.lang === 'ru' ? '✈️ Скачать всё для полёта' : '✈️ Download all for offline');
+  const status = el('div', 'parent-status');
+  const ready = localStorage.getItem('tg-offline-date');
+  status.textContent = ready
+    ? (state.lang === 'ru' ? `✅ Скачано для офлайна: ${ready}` : `✅ Offline-ready: ${ready}`)
+    : (state.lang === 'ru' ? 'Ещё не скачано для офлайна' : 'Not downloaded yet');
+  let busy = false;
+  dlBtn.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    dlBtn.disabled = true;
+    const res = await downloadAll((d, t, f, b) => {
+      status.textContent = `⬇️ ${d}/${t} · ${(b / 1048576).toFixed(1)} MB` + (f ? ` · ${f}✗` : '');
+    });
+    status.textContent = (state.lang === 'ru' ? '✅ Готово к полёту: ' : '✅ Ready for offline: ')
+      + `${res.total - res.failed}/${res.total} · ${(res.bytes / 1048576).toFixed(1)} MB`
+      + (res.failed ? (state.lang === 'ru' ? ` (${res.failed} нет на этом сервере)` : ` (${res.failed} not on this server)`) : '');
+    dlBtn.disabled = false;
+    busy = false;
+  });
+
+  const updBtn = el('button', 'parent-btn parent-btn-light', state.lang === 'ru' ? '🔄 Проверить обновление' : '🔄 Check for update');
+  updBtn.addEventListener('click', () => location.reload());
+
+  const ver = el('div', 'parent-status', 'Игралочка · ' + (appV ? 'v' + appV[1] : ''));
+  const close = el('button', 'parent-close', '✕');
+  close.addEventListener('click', () => ov.remove());
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+
+  card.append(dlBtn, status, updBtn, ver, close);
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+}
+
+(function initParentGate() {
+  let t = null;
+  $title.addEventListener('pointerdown', () => { t = setTimeout(openParentPanel, 2500); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
+    $title.addEventListener(ev, () => clearTimeout(t)));
+})();
+
+/* image manifest — loads in the background; pop-ups fall back to the default
+   single-photo names until it arrives (milliseconds) */
+fetch('assets/manifest.json', { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null)
+  .then((m) => { MANIFEST = m || {}; });
 
 /* offline support */
 if ('serviceWorker' in navigator) {
