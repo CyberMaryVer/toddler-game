@@ -31,6 +31,9 @@ const T = {
     bubbles:   { ru: 'Пузырики',  en: 'Bubbles',   icon: '🫧', tint: '#dff4ff' },
     coloring:  { ru: 'Раскраска', en: 'Coloring',  icon: '🖍️', tint: '#e8ffd9' },
     drawing:   { ru: 'Рисовалка', en: 'Drawing',   icon: '✏️', tint: '#e2ecff' },
+    memory:    { ru: 'Найди пару', en: 'Pairs',    icon: '🃏', tint: '#e0f7e6' },
+    puzzle:    { ru: 'Пазл',      en: 'Puzzle',    icon: '🧩', tint: '#ece4ff' },
+    feeding:   { ru: 'Покорми!',  en: 'Feed me!',  icon: '🍽️', tint: '#ffe9d6' },
   },
 };
 
@@ -404,13 +407,13 @@ function renderFamily() {
     const b = el('button', 'tile card');
     b.dataset.person = p.key;
     b.style.background = '#ffffff';
-    b.appendChild(imgOrEmoji(`assets/family/${p.key}.png`, p.emoji, 'cover'));
+    b.appendChild(imgOrEmoji(famUrl(`${p.key}.png`), p.emoji, 'cover'));
     b.appendChild(el('div', 'caption', p.ru));
     makeTappable(b, () => {
-      playVoice(`assets/family/${p.key}.wav`, p.ru, 'ru');
-      showBig(imgOrEmoji(`assets/family/${p.key}.jpeg`, p.emoji, 'cover'), BIG_IMG_HOLD);
+      playVoice(famUrl(`${p.key}.wav`), p.ru, 'ru');
+      showBig(imgOrEmoji(famUrl(`${p.key}.jpeg`), p.emoji, 'cover'), BIG_IMG_HOLD);
     });
-    warm(`assets/family/${p.key}.jpeg`);
+    warm(famUrl(`${p.key}.jpeg`));
     g.appendChild(b);
   });
 }
@@ -501,8 +504,8 @@ function nextPeek() {
   if (!peekBag.length) {
     peekBag = [
       ...DATA.family.map((p) => ({
-        srcs: () => [`assets/family/${p.key}.jpeg`], emoji: p.emoji,
-        play: () => playVoice(`assets/family/${p.key}.wav`, p.ru, 'ru'),
+        srcs: () => [famUrl(`${p.key}.jpeg`)], emoji: p.emoji,
+        play: () => playVoice(famUrl(`${p.key}.wav`), p.ru, 'ru'),
       })),
       ...DATA.animals.map((a) => ({
         srcs: () => pickVariant('animals', a.key), emoji: a.emoji,
@@ -878,6 +881,336 @@ function renderDrawing() {
   canvas.addEventListener('pointercancel', endStroke);
 }
 
+/* ---------- family pack: private photos & voices imported locally ----------
+   The public build ships no family media. A parent exports family-pack.json
+   from the editor and imports it here (parent panel); files live in the
+   browser's IndexedDB — offline-capable, never on a server. */
+
+const familyStore = new Map(); // filename -> object URL
+
+function familyDb() {
+  return new Promise((resolve, reject) => {
+    const rq = indexedDB.open('igralochka', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('family');
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+}
+
+async function loadFamilyPack() {
+  try {
+    const db = await familyDb();
+    const store = db.transaction('family', 'readonly').objectStore('family');
+    const keysRq = store.getAllKeys();
+    const valsRq = store.getAll();
+    await new Promise((resolve, reject) => { valsRq.onsuccess = resolve; valsRq.onerror = reject; });
+    keysRq.result.forEach((k, i) => familyStore.set(k, URL.createObjectURL(valsRq.result[i])));
+    if (familyStore.size && state.screen === 'family') render();
+  } catch (e) { /* no pack yet */ }
+}
+
+async function importFamilyPack(file) {
+  const data = JSON.parse(await file.text());
+  if (data.kind !== 'igralochka-family-pack' || !data.files) throw new Error('not a family pack');
+  const db = await familyDb();
+  const names = Object.keys(data.files);
+  for (const name of names) {
+    const bin = atob(data.files[name]);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const type = name.endsWith('.wav') ? 'audio/wav' : name.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('family', 'readwrite');
+      tx.objectStore('family').put(new Blob([buf], { type }), name);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  localStorage.setItem('tg-family-pack', new Date().toISOString().slice(0, 10) + ' · ' + names.length);
+  await loadFamilyPack();
+  return names.length;
+}
+
+/* family asset resolver: imported pack first, server file as fallback */
+function famUrl(filename) {
+  return familyStore.get(filename) || `assets/family/${filename}`;
+}
+
+/* ---------- shared item lookup + voice ---------- */
+
+function findItem(cat, key) {
+  if (cat === 'animals') return DATA.animals.find((a) => a.key === key);
+  if (cat === 'colors') return DATA.colors.find((c) => c.key === key);
+  if (cat === 'shapes') return DATA.shapes.find((s) => s.key === key);
+  return (DATA.topics[cat] || []).find((i) => i.key === key);
+}
+
+function speakItem(cat, item) {
+  if (cat === 'animals') {
+    playVoice(`assets/animals/${item.key}.wav`, state.lang === 'ru' ? item.ruSay : item.enSay, state.lang);
+  } else {
+    playVoice(`assets/${cat}/${state.lang}_${item.key}.wav`, item[state.lang], state.lang);
+  }
+}
+
+/* ---------- memory pairs: flip 6 cards, find the 3 pairs ---------- */
+
+function renderMemory() {
+  const g = grid('grid-memory');
+  const pool = [];
+  DATA.animals.forEach((a) => pool.push({ cat: 'animals', ...a }));
+  ['fruits', 'toys', 'transport', 'food'].forEach((cat) =>
+    DATA.topics[cat].forEach((it) => pool.push({ cat, ...it })));
+
+  const items = [];
+  while (items.length < 3) {
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    if (!items.some((x) => x.key === c.key && x.cat === c.cat)) items.push(c);
+  }
+  const deck = [...items, ...items].sort(() => Math.random() - 0.5);
+  let up = [];
+  let lock = false;
+  let matched = 0;
+
+  deck.forEach((it, i) => {
+    const card = el('button', 'tile mem-card');
+    const flip = el('div', 'mem-flip');
+    const front = el('div', 'mem-front', '❓');
+    front.style.background = `hsl(${(i * 53 + 20) % 360} 75% 82%)`;
+    const back = el('div', 'mem-back');
+    back.appendChild(imgOrEmoji(`assets/${it.cat}/${it.key}.png`, it.emoji));
+    flip.append(front, back);
+    card.appendChild(flip);
+    makeTappable(card, () => {
+      if (lock || card.classList.contains('open') || card.classList.contains('matched')) return;
+      card.classList.add('open');
+      up.push({ card, it });
+      if (up.length < 2) return;
+      const [a, b] = up;
+      up = [];
+      if (a.it.key === b.it.key && a.it.cat === b.it.cat) {
+        a.card.classList.add('matched');
+        b.card.classList.add('matched');
+        speakItem(a.it.cat, a.it);
+        matched++;
+        if (matched === 3) {
+          setTimeout(() => showBig(el('div', 'big-char', '🎉')), 500);
+          setTimeout(() => {
+            if (state.screen === 'memory') { $screen.innerHTML = ''; renderMemory(); }
+          }, 2400);
+        }
+      } else {
+        lock = true; // no fail state — they just quietly turn back
+        setTimeout(() => {
+          a.card.classList.remove('open');
+          b.card.classList.remove('open');
+          lock = false;
+        }, 950);
+      }
+    });
+    g.appendChild(card);
+  });
+}
+
+/* ---------- feed the animal: tap food, it flies into the mouth ---------- */
+
+function renderFeeding() {
+  const wrap = el('div', 'feed-wrap');
+  const eaters = DATA.animals;
+  let eaterIdx = Math.floor(Math.random() * eaters.length);
+  let meals = 0;
+
+  const stageEl = el('div', 'feed-stage');
+  const animal = el('div', 'feed-animal');
+  const caption = el('div', 'feed-caption');
+  const setEater = () => {
+    animal.textContent = eaters[eaterIdx].emoji;
+    caption.textContent = (state.lang === 'ru' ? 'Покорми: ' : 'Feed: ') + eaters[eaterIdx][state.lang];
+  };
+  setEater();
+  makeTappable(animal, () => speakItem('animals', eaters[eaterIdx]));
+  stageEl.append(animal, caption);
+
+  const tray = el('div', 'feed-tray');
+  const refillTray = () => {
+    tray.innerHTML = '';
+    const foods = [...DATA.topics.fruits, ...DATA.topics.food.filter((f) => f.key !== 'water')]
+      .sort(() => Math.random() - 0.5).slice(0, 6);
+    foods.forEach((f) => {
+      const cat = DATA.topics.fruits.includes(f) ? 'fruits' : 'food';
+      const b = el('button', 'feed-food', f.emoji);
+      makeTappable(b, () => {
+        if (b.classList.contains('eaten')) return;
+        b.classList.add('eaten');
+        const from = b.getBoundingClientRect();
+        const to = animal.getBoundingClientRect();
+        const fly = el('div', 'feed-fly', f.emoji);
+        fly.style.left = (from.left + from.width / 2) + 'px';
+        fly.style.top = (from.top + from.height / 2) + 'px';
+        document.body.appendChild(fly);
+        const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+        const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+        requestAnimationFrame(() => {
+          fly.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.25)`;
+          fly.style.opacity = '0.15';
+        });
+        setTimeout(() => {
+          fly.remove();
+          animal.classList.remove('chomp'); void animal.offsetWidth; animal.classList.add('chomp');
+          bubbleSound();
+          speakItem(cat, f);
+          sparkle(to.left + to.width / 2, to.top + to.height / 2);
+          meals++;
+          if (meals % 4 === 0) {
+            animal.classList.add('happy');
+            setTimeout(() => {
+              animal.classList.remove('happy');
+              eaterIdx = (eaterIdx + 1 + Math.floor(Math.random() * (eaters.length - 1))) % eaters.length;
+              setEater();
+              refillTray();
+            }, 900);
+          } else if (!tray.querySelector('button:not(.eaten)')) {
+            refillTray();
+          }
+        }, 470);
+      });
+      tray.appendChild(b);
+    });
+  };
+  refillTray();
+  wrap.append(stageEl, tray);
+  $screen.appendChild(wrap);
+}
+
+/* ---------- photo puzzle: drag 2–6 pieces into place ---------- */
+
+let puzzleLevel = 0; // grows each solved round: 2 → 4 → 6 pieces
+
+function renderPuzzle() {
+  const wrap = el('div', 'puzzle-wrap');
+  $screen.appendChild(wrap);
+
+  const pool = [];
+  if (MANIFEST) {
+    for (const [cat, items] of Object.entries(MANIFEST)) {
+      for (const [key, files] of Object.entries(items)) {
+        files.forEach((f) => pool.push({ cat, key, src: `assets/${cat}/${f}` }));
+      }
+    }
+  }
+  if (!pool.length) { wrap.appendChild(el('div', 'feed-caption', '🧩 …')); return; }
+
+  let attempts = 0;
+  const tryLoad = () => {
+    const choice = pool[Math.floor(Math.random() * pool.length)];
+    const img = new Image();
+    img.onload = () => buildBoard(img, choice);
+    img.onerror = () => { if (++attempts < 6) tryLoad(); };
+    img.src = choice.src;
+  };
+  tryLoad();
+
+  function buildBoard(image, choice) {
+    if (state.screen !== 'puzzle') return;
+    const land = image.naturalWidth >= image.naturalHeight;
+    const grids = [land ? [2, 1] : [1, 2], [2, 2], land ? [3, 2] : [2, 3]];
+    const [cols, rows] = grids[Math.min(puzzleLevel, 2)];
+
+    const maxW = Math.min($screen.clientWidth - 24, 440);
+    const maxH = window.innerHeight * 0.52;
+    const k = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight);
+    const W = Math.round(image.naturalWidth * k);
+    const H = Math.round(image.naturalHeight * k);
+
+    const stage = el('div', 'puzzle-stage');
+    stage.style.width = W + 'px';
+    stage.style.height = H + 'px';
+    stage.style.backgroundImage = `url("${choice.src}")`; // faint ghost hint under the veil
+    stage.appendChild(el('div', 'puzzle-veil'));
+    const tray = el('div', 'puzzle-tray');
+    wrap.append(stage, tray);
+
+    const pw = W / cols, ph = H / rows;
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
+    const slots = cells.map(([c, r]) => {
+      const s = el('div', 'puzzle-slot');
+      s.style.left = c * pw + 'px';
+      s.style.top = r * ph + 'px';
+      s.style.width = pw + 'px';
+      s.style.height = ph + 'px';
+      stage.appendChild(s);
+      return s;
+    });
+
+    let placed = 0;
+    cells.map((cell, i) => ({ cell, i })).sort(() => Math.random() - 0.5).forEach(({ cell, i }) => {
+      const [c, r] = cell;
+      const p = el('div', 'puzzle-piece');
+      p.style.width = pw + 'px';
+      p.style.height = ph + 'px';
+      p.style.backgroundImage = `url("${choice.src}")`;
+      p.style.backgroundSize = `${W}px ${H}px`;
+      p.style.backgroundPosition = `${-c * pw}px ${-r * ph}px`;
+      tray.appendChild(p);
+
+      p.addEventListener('pointerdown', (e) => {
+        if (p.classList.contains('locked')) return;
+        e.preventDefault();
+        try { p.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
+        p.classList.add('dragging');
+        const move = (ev) => {
+          p.style.position = 'fixed';
+          p.style.left = ev.clientX - pw / 2 + 'px';
+          p.style.top = ev.clientY - ph / 2 + 'px';
+          p.style.zIndex = 90;
+        };
+        move(e);
+        const up = (ev) => {
+          p.removeEventListener('pointermove', move);
+          p.removeEventListener('pointerup', up);
+          p.removeEventListener('pointercancel', up);
+          p.classList.remove('dragging');
+          const slotRect = slots[i].getBoundingClientRect();
+          const pr = p.getBoundingClientRect();
+          const near = Math.hypot(pr.left - slotRect.left, pr.top - slotRect.top) < Math.max(52, pw * 0.45);
+          if (near) {
+            p.classList.add('locked');
+            p.style.position = 'absolute';
+            p.style.left = '0';
+            p.style.top = '0';
+            p.style.zIndex = 1;
+            slots[i].appendChild(p);
+            popSound();
+            sparkle(ev.clientX, ev.clientY);
+            if (++placed === cells.length) {
+              stage.classList.add('done');
+              const item = findItem(choice.cat, choice.key);
+              if (item) speakItem(choice.cat, item);
+              const sr = stage.getBoundingClientRect();
+              for (let n = 0; n < 5; n++) {
+                setTimeout(() => sparkle(sr.left + Math.random() * W, sr.top + Math.random() * H), n * 160);
+              }
+              puzzleLevel++;
+              setTimeout(() => {
+                if (state.screen === 'puzzle') { $screen.innerHTML = ''; renderPuzzle(); }
+              }, 2600);
+            }
+          } else {
+            p.style.position = '';
+            p.style.left = '';
+            p.style.top = '';
+            p.style.zIndex = '';
+          }
+        };
+        p.addEventListener('pointermove', move);
+        p.addEventListener('pointerup', up);
+        p.addEventListener('pointercancel', up);
+      });
+    });
+  }
+}
+
 /* ---------- router ---------- */
 
 const RENDERERS = {
@@ -892,14 +1225,31 @@ const RENDERERS = {
   bubbles: renderBubbles,
   coloring: renderColoring,
   drawing: renderDrawing,
+  memory: renderMemory,
+  puzzle: renderPuzzle,
+  feeding: renderFeeding,
 };
 for (const topic of Object.keys(DATA.topics)) RENDERERS[topic] = () => renderVocab(topic);
 
-function go(screen) {
+/* history integration: every mini-game is a history entry, so the phone's back
+   button (or swipe-back) returns to the home screen instead of leaving the app */
+function safeHistory(fn, st, hash) {
+  try { history[fn](st, '', hash); } catch (e) { /* file:// etc. */ }
+}
+
+function go(screen, fromHistory) {
   stopAllSound();
   state.screen = screen;
+  if (!fromHistory && screen !== 'home') safeHistory('pushState', { screen }, '#' + screen);
   render();
 }
+
+window.addEventListener('popstate', (e) => {
+  stopAllSound();
+  const s = e.state && e.state.screen;
+  state.screen = (s && RENDERERS[s]) ? s : 'home';
+  render();
+});
 
 function render() {
   stopBubbles();
@@ -911,7 +1261,11 @@ function render() {
   RENDERERS[state.screen]();
 }
 
-makeTappable($homeBtn, () => go('home'));
+makeTappable($homeBtn, () => {
+  // unwind the history entry we pushed, so back-stack stays clean
+  if (history.state && history.state.screen) history.back();
+  else go('home');
+});
 makeTappable($langBtn, () => {
   state.lang = state.lang === 'ru' ? 'en' : 'ru';
   localStorage.setItem('tg-lang', state.lang);
@@ -1029,6 +1383,30 @@ function openParentPanel() {
     busy = false;
   });
 
+  const famBtn = el('button', 'parent-btn parent-btn-light',
+    state.lang === 'ru' ? '👨‍👩‍👧‍👦 Загрузить семейный пак' : '👨‍👩‍👧‍👦 Load family pack');
+  const famStatus = el('div', 'parent-status');
+  const famPack = localStorage.getItem('tg-family-pack');
+  famStatus.textContent = famPack
+    ? '✅ ' + famPack
+    : (state.lang === 'ru' ? 'Файл family-pack.json — из редактора' : 'family-pack.json — exported from the editor');
+  famBtn.addEventListener('click', () => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      if (!inp.files || !inp.files[0]) return;
+      try {
+        famStatus.textContent = '⏳…';
+        const n = await importFamilyPack(inp.files[0]);
+        famStatus.textContent = (state.lang === 'ru' ? `✅ Семья загружена: ${n} файлов` : `✅ Family loaded: ${n} files`);
+      } catch (e) {
+        famStatus.textContent = '❌ ' + e.message;
+      }
+    };
+    inp.click();
+  });
+
   const updBtn = el('button', 'parent-btn parent-btn-light', state.lang === 'ru' ? '🔄 Проверить обновление' : '🔄 Check for update');
   updBtn.addEventListener('click', () => location.reload());
 
@@ -1037,7 +1415,7 @@ function openParentPanel() {
   close.addEventListener('click', () => ov.remove());
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 
-  card.append(dlBtn, status, updBtn, ver, close);
+  card.append(dlBtn, status, famBtn, famStatus, updBtn, ver, close);
   ov.appendChild(card);
   document.body.appendChild(ov);
 }
@@ -1048,6 +1426,9 @@ function openParentPanel() {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
     $title.addEventListener(ev, () => clearTimeout(t)));
 })();
+
+/* family pack (if previously imported) — object URLs ready before first taps */
+loadFamilyPack();
 
 /* image manifest — loads in the background; pop-ups fall back to the default
    single-photo names until it arrives (milliseconds) */
@@ -1078,4 +1459,9 @@ if ('serviceWorker' in navigator) {
   }, { once: true });
 })();
 
-render();
+/* start at home (back always lands here); restore the screen from the URL hash
+   so an update-reload mid-game returns to the same mini-game */
+const startScreen = location.hash.slice(1); // read BEFORE replaceState clears the hash
+safeHistory('replaceState', { screen: 'home' }, location.pathname + location.search);
+if (startScreen && startScreen !== 'home' && RENDERERS[startScreen]) go(startScreen);
+else render();

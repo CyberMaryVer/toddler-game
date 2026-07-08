@@ -165,6 +165,27 @@ app.post('/revert', (req, res) => {
   }
 });
 
+// Export the family's photos/avatars/voices as a single importable pack.
+// The public game build ships no family media; a parent downloads this file
+// and imports it in the game's parent panel (stored in the browser, offline).
+app.get('/family-pack.json', (req, res) => {
+  try {
+    const dir = path.join(GAME_ROOT, 'assets', 'family');
+    const files = {};
+    for (const name of fs.readdirSync(dir)) {
+      if (!/\.(jpe?g|png|wav)$/i.test(name)) continue;
+      const p = path.join(dir, name);
+      if (!fs.statSync(p).isFile() || fs.statSync(p).size <= 1024) continue; // skip placeholders
+      files[name] = fs.readFileSync(p).toString('base64');
+    }
+    res.setHeader('Content-Disposition', 'attachment; filename="family-pack.json"');
+    res.json({ kind: 'igralochka-family-pack', version: 1, created: new Date().toISOString().slice(0, 10), files });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Failed to build family pack.', error: error.message });
+  }
+});
+
 // Delete one pop-up picture variant (the × on a thumbnail in the editor)
 app.post('/delete-variant', (req, res) => {
   try {
