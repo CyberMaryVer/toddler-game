@@ -25,3 +25,6 @@ Thumbs.db
 # scratch / temp
 tmp/
 *.tmp
+
+# Personal source photos of the kids — local only, NEVER commit
+/photos/
