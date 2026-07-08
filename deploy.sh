@@ -54,6 +54,7 @@ tar -czf "$TMPTAR" \
     --exclude='node_modules' \
     --exclude='.DS_Store' \
     --exclude='.gemini' \
+    --exclude='secrets.local.js' \
     -C "$PROJECT_DIR" .
 
 gcloud compute scp "$TMPTAR" "$VM_NAME:/tmp/toddler-game.tar.gz" --zone="$ZONE"
@@ -71,6 +72,9 @@ rm -f /tmp/toddler-game.tar.gz
 
 cd /opt/toddler-game
 
+# Never keep the editor'"'"'s local key on the server (tar extract does not delete it)
+sudo rm -f /opt/toddler-game/utilities/family-editor/secrets.local.js
+
 # Build Docker image
 sudo docker build -t toddler-game .
 
@@ -82,6 +86,7 @@ sudo docker run -d \
     --name toddler-game \
     --restart=always \
     -p 8080:3042 \
+    -e ENABLE_EDITOR=0 \
     -v /opt/toddler-game/assets:/app/assets \
     toddler-game
 

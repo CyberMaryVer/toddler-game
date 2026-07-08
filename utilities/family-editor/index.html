@@ -221,8 +221,12 @@
               </div>
               <div class="input-group" style="margin-bottom:0;">
                 <label>Prompt-writer instructions</label>
-                <textarea id="promptTemplate" class="input-control" rows="7" spellcheck="false" style="min-height: 8rem; font-size: 0.8rem;"></textarea>
-                <span class="field-hint">Template ✨ Auto-write follows. Placeholders: <code>{name}</code>, <code>{category}</code>, <code>{style}</code>, <code>{format}</code>.</span>
+                <textarea id="promptTemplate" class="input-control" rows="10" spellcheck="false" style="min-height: 11rem; font-size: 0.78rem;"></textarea>
+                <div class="tpl-actions">
+                  <button id="btnSaveTemplate" type="button" class="btn-primary">Save instructions</button>
+                  <button id="btnResetTemplate" type="button" class="btn-secondary-save">Reset to default</button>
+                </div>
+                <span class="field-hint">Only the ✨ <b>Auto-write</b> button uses these instructions (a text model writes the image prompt from them). The auto-fill when you pick an item is a separate quick draft and does not use them. Placeholders: <code>{name}</code>, <code>{category}</code>, <code>{style}</code>, <code>{format}</code>.</span>
               </div>
             </div>
 

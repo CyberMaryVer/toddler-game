@@ -9,8 +9,21 @@ const PORT = process.env.PORT || 3042;
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname)));
-app.use('/toddler-game', express.static(path.join(__dirname, '../../')));
+
+// The editor tool is served ONLY when explicitly enabled (local use). Production
+// deploys set ENABLE_EDITOR=0, so the public server serves just the game — the
+// editor UI, its write endpoints, and the OpenRouter key are never exposed.
+const EDITOR_ENABLED = process.env.ENABLE_EDITOR !== '0';
+const GAME_ROOT = path.join(__dirname, '../../');
+
+app.use('/toddler-game', express.static(GAME_ROOT));
+if (EDITOR_ENABLED) {
+  app.use(express.static(path.join(__dirname))); // editor UI at /
+} else {
+  app.get('/', (req, res) => res.redirect(302, '/toddler-game/')); // root -> game
+}
+
+if (EDITOR_ENABLED) {
 
 // 1x1 transparent PNG — the game treats any image <=8px as a placeholder and
 // shows the emoji instead. Writing this back = "revert to default (emoji)".
@@ -108,6 +121,8 @@ app.post('/revert', (req, res) => {
     res.status(500).json({ message: 'Failed to revert.', error: error.message });
   }
 });
+
+} // if (EDITOR_ENABLED)
 
 app.listen(PORT, () => {
   console.log(`Family Editor Backend running at http://localhost:${PORT}`);

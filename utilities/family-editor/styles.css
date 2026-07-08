@@ -1180,3 +1180,8 @@ textarea.input-control {
   to { opacity: 1; transform: translateY(0); }
 }
 
+
+/* Save / Reset row under the prompt-writer instructions */
+.tpl-actions { display: flex; gap: 0.5rem; margin: 0.6rem 0 0.3rem; }
+.tpl-actions .btn-primary { flex: 1; padding: 0.55rem; }
+.tpl-actions .btn-secondary-save { flex: 1; padding: 0.55rem; }

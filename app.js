@@ -489,7 +489,9 @@ function nextPeek() {
 
 function renderPeekaboo() {
   const g = grid('grid-doors');
-  for (let i = 0; i < 6; i++) {
+  // 2×2 on a phone (bigger doors on a vertical screen), 3×2 on wider screens
+  const count = window.matchMedia('(min-width: 620px)').matches ? 6 : 4;
+  for (let i = 0; i < count; i++) {
     const door = el('button', 'tile door');
     const hue = (i * 47 + 10) % 360;
     door.appendChild(el('div', 'door-back'));

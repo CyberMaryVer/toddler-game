@@ -85,6 +85,20 @@ main {
 .grid-numbers { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .grid-cards   { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 
+/* Vertical phones: fixed, big-tile matrices instead of auto-fill, so every
+   mini-game fills the width with large touch targets. */
+@media (max-width: 560px) {
+  main { padding: 12px 12px calc(20px + env(safe-area-inset-bottom)); }
+  .grid { gap: 12px; }
+  .grid-home    { grid-template-columns: repeat(2, 1fr); }
+  .grid-cards   { grid-template-columns: repeat(2, 1fr); }
+  .grid-numbers { grid-template-columns: repeat(3, 1fr); }
+  .grid-letters { grid-template-columns: repeat(5, 1fr); }
+}
+@media (max-width: 380px) {
+  .grid-letters { grid-template-columns: repeat(4, 1fr); }
+}
+
 /* ---------- tiles ---------- */
 
 .tile {
@@ -271,6 +285,7 @@ main {
   max-width: 620px;
   margin: 0 auto;
 }
+@media (max-width: 619px) { .grid-doors { grid-template-columns: repeat(2, 1fr); } } /* 2×2 on phones */
 
 .door {
   aspect-ratio: 3 / 4;

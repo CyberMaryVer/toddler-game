@@ -4,7 +4,7 @@
    - Everything else (js, css, wav, images) is cache-first and cached on first
      use, so anything the child has opened once works offline afterwards.
    Bump CACHE when you want to drop old caches (kept in sync with index.html ?v). */
-const CACHE = 'igralochka-12';
+const CACHE = 'igralochka-13';
 const SHELL = [
   './',
   './index.html',

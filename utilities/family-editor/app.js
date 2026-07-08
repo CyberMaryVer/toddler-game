@@ -1032,7 +1032,29 @@ const LS_PROMPT_TEMPLATE = 'fe-prompt-template';
 // The instruction the prompt-writer model follows. {name}/{category}/{style} are
 // filled in per item; editable in the gear panel.
 const DEFAULT_PROMPT_TEMPLATE =
-`Write a short image-generation prompt (one sentence, under 45 words) for a picture of "{name}" (category: {category}) used in a toddler's picture-learning game. Describe a single "{name}", centered on a plain white background, child-appropriate and not scary, no text, no watermark. The art style is the most important part and must be followed exactly: {style}. The image must be in {format}. Reply with ONLY the prompt text, nothing else.`;
+`Create a high-quality image-generation prompt for depicting "{name}" (category: "{category}") for a toddler picture-learning game.
+
+The image must make "{name}" immediately recognizable to a very young child. Prioritize clarity, simplicity, and visual focus over artistic complexity.
+
+Art style requirement:
+Use this style exactly and consistently: "{style}".
+You may adapt only when necessary:
+- If "{name}" is a group, collection, or set of objects, do not force a “single object only” composition.
+- If the requested style is photographic, avoid catalog/product-shot or abstract imagery. Instead, create a natural, child-friendly real-life scene.
+- For photographic scenes, include toddlers interacting with or observing "{name}" whenever it fits naturally and safely. If it does not fit, omit toddlers rather than forcing them.
+
+Composition requirements:
+- The subject "{name}" should be the main focus.
+- Use a clean, uncluttered background.
+- Avoid confusing extra objects unless they help explain the subject.
+- Make the image friendly, safe, bright, and appropriate for toddlers.
+- Do not include written labels, captions, logos, watermarks, or distracting text.
+- Avoid scary, unsafe, violent, or overly complex elements.
+
+Output format:
+The image must be in {format}.
+
+Return ONLY the final image-generation prompt text. Do not include explanations, notes, headings, or quotation marks.`;
 
 const btnAiSettings = document.getElementById('btnAiSettings');
 const aiSettings = document.getElementById('aiSettings');
@@ -1060,12 +1082,29 @@ function getPromptModel() {
   return (promptModelInput && promptModelInput.value.trim()) || DEFAULT_PROMPT_MODEL;
 }
 
+const LS_PROMPT_TEMPLATE_VER = 'fe-prompt-template-v';
+const PROMPT_TEMPLATE_VERSION = '2'; // bump to push a new default to everyone (replaces the stored one once)
+
 if (promptTemplateInput) {
+  // One-time migration so a shipped default actually reaches devices that have an
+  // older template cached in localStorage (the reason edits "did nothing").
+  if (localStorage.getItem(LS_PROMPT_TEMPLATE_VER) !== PROMPT_TEMPLATE_VERSION) {
+    localStorage.setItem(LS_PROMPT_TEMPLATE, DEFAULT_PROMPT_TEMPLATE);
+    localStorage.setItem(LS_PROMPT_TEMPLATE_VER, PROMPT_TEMPLATE_VERSION);
+  }
   promptTemplateInput.value = localStorage.getItem(LS_PROMPT_TEMPLATE) || DEFAULT_PROMPT_TEMPLATE;
-  promptTemplateInput.addEventListener('change', () => {
-    const v = promptTemplateInput.value.trim();
-    if (v) localStorage.setItem(LS_PROMPT_TEMPLATE, v);
-    else { localStorage.removeItem(LS_PROMPT_TEMPLATE); promptTemplateInput.value = DEFAULT_PROMPT_TEMPLATE; }
+
+  const btnSaveTemplate = document.getElementById('btnSaveTemplate');
+  const btnResetTemplate = document.getElementById('btnResetTemplate');
+  if (btnSaveTemplate) btnSaveTemplate.addEventListener('click', () => {
+    if (!promptTemplateInput.value.trim()) promptTemplateInput.value = DEFAULT_PROMPT_TEMPLATE;
+    localStorage.setItem(LS_PROMPT_TEMPLATE, promptTemplateInput.value);
+    showToast('Prompt-writer instructions saved ✓', 'success');
+  });
+  if (btnResetTemplate) btnResetTemplate.addEventListener('click', () => {
+    promptTemplateInput.value = DEFAULT_PROMPT_TEMPLATE;
+    localStorage.setItem(LS_PROMPT_TEMPLATE, DEFAULT_PROMPT_TEMPLATE);
+    showToast('Reset to the default instructions', 'success');
   });
 }
 
