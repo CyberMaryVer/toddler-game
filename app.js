@@ -15,25 +15,25 @@ const state = {
 const T = {
   appTitle: { ru: 'Игралочка', en: 'Playtime' },
   games: {
-    letters: { ru: 'Буквы',    en: 'Letters', icon: '🔤', tint: '#ffd6e0' },
-    numbers: { ru: 'Цифры',    en: 'Numbers', icon: '🔢', tint: '#d7f5dd' },
-    animals: { ru: 'Животные', en: 'Animals', icon: '🐮', tint: '#ffe8c9' },
-    family:  { ru: 'Семья',    en: 'Family',  icon: '👨‍👩‍👧‍👦', tint: '#e3ddff' },
-    colors:  { ru: 'Цвета',    en: 'Colors',  icon: '🎨', tint: '#d4ecff' },
-    shapes:  { ru: 'Фигуры',   en: 'Shapes',  icon: '⭐', tint: '#fff3c4' },
-    weather:   { ru: 'Погода',    en: 'Weather',   icon: '⛅', tint: '#d9f0ff' },
-    fruits:    { ru: 'Фрукты',    en: 'Fruits',    icon: '🍎', tint: '#ffe0d9' },
-    toys:      { ru: 'Игрушки',   en: 'Toys',      icon: '🧸', tint: '#ffe9f2' },
-    transport: { ru: 'Транспорт', en: 'Transport', icon: '🚗', tint: '#d5f6e8' },
-    food:      { ru: 'Еда',       en: 'Food',      icon: '🥣', tint: '#fff1d6' },
-    emotions:  { ru: 'Эмоции',    en: 'Emotions',  icon: '😊', tint: '#f3e0ff' },
-    peekaboo:  { ru: 'Ку-ку!',    en: 'Peekaboo',  icon: '🚪', tint: '#ffe3ee' },
-    bubbles:   { ru: 'Пузырики',  en: 'Bubbles',   icon: '🫧', tint: '#dff4ff' },
-    coloring:  { ru: 'Раскраска', en: 'Coloring',  icon: '🖍️', tint: '#e8ffd9' },
-    drawing:   { ru: 'Рисовалка', en: 'Drawing',   icon: '✏️', tint: '#e2ecff' },
-    memory:    { ru: 'Найди пару', en: 'Pairs',    icon: '🃏', tint: '#e0f7e6' },
-    puzzle:    { ru: 'Пазл',      en: 'Puzzle',    icon: '🧩', tint: '#ece4ff' },
-    feeding:   { ru: 'Покорми!',  en: 'Feed me!',  icon: '🍽️', tint: '#ffe9d6' },
+    letters: { ru: 'Буквы',    en: 'Letters', icon: '🔤', tint: '#ffb8cc' },
+    numbers: { ru: 'Цифры',    en: 'Numbers', icon: '🔢', tint: '#a9ecbe' },
+    animals: { ru: 'Животные', en: 'Animals', icon: '🐮', tint: '#ffd394' },
+    family:  { ru: 'Семья',    en: 'Family',  icon: '👨‍👩‍👧‍👦', tint: '#cbbdff' },
+    colors:  { ru: 'Цвета',    en: 'Colors',  icon: '🎨', tint: '#a6d8ff' },
+    shapes:  { ru: 'Фигуры',   en: 'Shapes',  icon: '⭐', tint: '#ffe680' },
+    weather:   { ru: 'Погода',    en: 'Weather',   icon: '⛅', tint: '#a9ddff' },
+    fruits:    { ru: 'Фрукты',    en: 'Fruits',    icon: '🍎', tint: '#ffbfab' },
+    toys:      { ru: 'Игрушки',   en: 'Toys',      icon: '🧸', tint: '#ffc9e3' },
+    transport: { ru: 'Транспорт', en: 'Transport', icon: '🚗', tint: '#9fe8cc' },
+    food:      { ru: 'Еда',       en: 'Food',      icon: '🥣', tint: '#ffdf9e' },
+    emotions:  { ru: 'Эмоции',    en: 'Emotions',  icon: '😊', tint: '#e4bdff' },
+    peekaboo:  { ru: 'Ку-ку!',    en: 'Peekaboo',  icon: '🚪', tint: '#ffb9d5' },
+    bubbles:   { ru: 'Пузырики',  en: 'Bubbles',   icon: '🫧', tint: '#b3e8ff' },
+    coloring:  { ru: 'Раскраска', en: 'Coloring',  icon: '🖍️', tint: '#c9f5a5' },
+    drawing:   { ru: 'Рисовалка', en: 'Drawing',   icon: '✏️', tint: '#b9d4ff' },
+    memory:    { ru: 'Найди пару', en: 'Pairs',    icon: '🃏', tint: '#aef0c3' },
+    puzzle:    { ru: 'Пазл',      en: 'Puzzle',    icon: '🧩', tint: '#d4c3ff' },
+    feeding:   { ru: 'Покорми!',  en: 'Feed me!',  icon: '🍽️', tint: '#ffd2a8' },
   },
 };
 
@@ -118,9 +118,15 @@ function playVoice(src, ttsText, ttsLang) {
   }).catch(() => speak(ttsText, ttsLang));
 }
 
-/* short synthesized "pop" on every tap (no asset needed) */
+/* short synthesized "pop" on every tap (no asset needed).
+   Rate-limited: rapid taps across different tiles layer at most ~5 pops/sec
+   instead of a machine-gun burst (sounds may overlap, never machine-gun). */
 let actx = null;
+let lastPopAt = 0;
 function popSound() {
+  const nowMs = Date.now();
+  if (nowMs - lastPopAt < 180) return;
+  lastPopAt = nowMs;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
@@ -171,14 +177,17 @@ function hideBig() {
     if (o.classList.contains('hide')) {
       o.hidden = true;
       o.classList.remove('show', 'hide');
+      freezeInput(HOLDOVER_FREEZE); // mid-mash taps must not instantly hit the tiles underneath
     }
   }, 240);
 }
 
 let bigTimer = null;
+let bigShownAt = 0; // taps in the first moments after opening must not close it
 const BIG_IMG_HOLD = 10000; // picture pop-ups linger 10 s (tap to close sooner)
 function showBig(node, holdMs) {
   const hold = holdMs || 1100;
+  bigShownAt = Date.now();
   const o = document.getElementById('bigOverlay');
   o.innerHTML = '';
   o.appendChild(node);
@@ -192,49 +201,79 @@ function showBig(node, holdMs) {
   bigTimer = setTimeout(hideBig, hold);
 }
 
+/* Toddler-proof tapping (Sesame Workshop best practices; Hourcade CHI'15):
+   toddlers mash the same spot many times per second, keep tapping where things
+   USED to be after a screen change, and rest extra fingers on the screen.
+   Rules: debounce ACTIONS, never FEEDBACK — a blocked tap still squishes and
+   sparkles (kids read "nothing happened" as "app is broken"), but the
+   consequence (sound restart, pop-up, navigation) fires at most once per
+   TAP_COOLDOWN per element, and everything is frozen briefly after transitions. */
+const TAP_COOLDOWN = 700;   // ms: same element acts at most once per this window
+const HOLDOVER_FREEZE = 350; // ms: actions frozen after a screen change / pop-up close
+let inputFreezeUntil = 0;
+function freezeInput(ms) { inputFreezeUntil = Math.max(inputFreezeUntil, Date.now() + ms); }
+
 function fireTap(btn, e, onTap) {
   btn.classList.remove('pop-anim');
   void btn.offsetWidth;
   btn.classList.add('pop-anim');
   const r = btn.getBoundingClientRect();
   sparkle(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  const now = Date.now();
+  if (now < inputFreezeUntil) return;                              // holdover tap after a transition
+  if (btn._lastFire && now - btn._lastFire < TAP_COOLDOWN) return; // rapid re-tap on the same element
+  // a gesture that started before the pop-up opened must not steal/replace it
+  // (e.g. a second resting finger releasing while the picture is on screen)
+  const ov = document.getElementById('bigOverlay');
+  if (ov && !ov.hidden) return;
+  const prev = btn._lastFire;
+  btn._lastFire = now;
+  // handlers return false for guarded no-ops (locked memory card, already-open
+  // door, eaten food): refund the cooldown and skip the success feedback, so
+  // the very next legitimate tap on that element still works
+  if (onTap() === false) { btn._lastFire = prev; return; }
   if (navigator.vibrate) navigator.vibrate(12); // gentle haptic tick on Android
   popSound();
-  onTap();
 }
 
 /* Fire on release, but only for a real tap — if the finger moves (a scroll) or
    the browser cancels the gesture, do nothing. This lets the page scroll
-   normally on touch instead of opening whatever is under the finger. */
-const TAP_MOVE = 12; // px of movement still counted as a tap
+   normally on touch instead of opening whatever is under the finger.
+   26px ≈ 0.5cm+: toddler fingers roll and slide during a "tap" (research on
+   children's touch says several times the adult 8dp slop), so a wobbly poke
+   still counts as a tap while a real scroll still scrolls. */
+const TAP_MOVE = 26;
 function makeTappable(btn, onTap) {
   btn.type = 'button';
-  let sx = 0, sy = 0, active = false, moved = false;
+  let sx = 0, sy = 0, active = false, moved = false, activeId = null;
 
   const onMove = (e) => {
-    if (!active) return;
+    if (!active || e.pointerId !== activeId) return;
     if (Math.abs(e.clientX - sx) > TAP_MOVE || Math.abs(e.clientY - sy) > TAP_MOVE) {
       moved = true;
       cleanup();
     }
   };
   const onUp = (e) => {
-    if (!active) return;
+    if (!active || e.pointerId !== activeId) return;
     const wasTap = !moved;
     cleanup();
     if (wasTap) fireTap(btn, e, onTap);
   };
-  const onCancel = () => cleanup();
+  const onCancel = (e) => { if (e.pointerId === activeId) cleanup(); };
   function cleanup() {
     active = false;
+    activeId = null;
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerup', onUp);
     document.removeEventListener('pointercancel', onCancel);
   }
 
   btn.addEventListener('pointerdown', (e) => {
+    if (active) return; // a second finger must not corrupt the first touch
     active = true;
     moved = false;
+    activeId = e.pointerId;
     sx = e.clientX;
     sy = e.clientY;
     // listen on document so we still get the release if the finger drifts off
@@ -532,7 +571,7 @@ function renderPeekaboo() {
     front.style.background = `linear-gradient(160deg, hsl(${hue} 75% 72%), hsl(${hue} 70% 56%))`;
     door.appendChild(front);
     makeTappable(door, () => {
-      if (door.classList.contains('open')) return;
+      if (door.classList.contains('open')) return false; // no-op: refund tap cooldown
       const c = nextPeek();
       const back = door.querySelector('.door-back');
       back.innerHTML = '';
@@ -982,7 +1021,7 @@ function renderMemory() {
     flip.append(front, back);
     card.appendChild(flip);
     makeTappable(card, () => {
-      if (lock || card.classList.contains('open') || card.classList.contains('matched')) return;
+      if (lock || card.classList.contains('open') || card.classList.contains('matched')) return false; // no-op: refund tap cooldown
       card.classList.add('open');
       up.push({ card, it });
       if (up.length < 2) return;
@@ -1040,7 +1079,7 @@ function renderFeeding() {
       const cat = DATA.topics.fruits.includes(f) ? 'fruits' : 'food';
       const b = el('button', 'feed-food', f.emoji);
       makeTappable(b, () => {
-        if (b.classList.contains('eaten')) return;
+        if (b.classList.contains('eaten')) return false; // no-op: refund tap cooldown
         b.classList.add('eaten');
         const from = b.getBoundingClientRect();
         const to = animal.getBoundingClientRect();
@@ -1253,6 +1292,7 @@ window.addEventListener('popstate', (e) => {
 
 function render() {
   stopBubbles();
+  freezeInput(HOLDOVER_FREEZE); // children keep tapping where the old screen's things were
   $screen.innerHTML = '';
   const home = state.screen === 'home';
   $homeBtn.style.visibility = home ? 'hidden' : 'visible';
@@ -1281,6 +1321,9 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
   if (!o) return;
   o.addEventListener('pointerdown', () => {
     if (o.hidden) return;
+    // a toddler's tap-burst: the 2nd/3rd tap of the same volley lands on the
+    // overlay — it must not instantly close what the 1st tap just opened
+    if (Date.now() - bigShownAt < 700) return;
     bigHideTime = 0;
     stopAllSound();
     hideBig();
@@ -1410,12 +1453,16 @@ function openParentPanel() {
   const updBtn = el('button', 'parent-btn parent-btn-light', state.lang === 'ru' ? '🔄 Проверить обновление' : '🔄 Check for update');
   updBtn.addEventListener('click', () => location.reload());
 
+  const kioskTip = el('div', 'parent-status', state.lang === 'ru'
+    ? '🔒 Чтобы малыш не вышел из игры: Android — «Закрепление экрана», iOS — Guided Access (тройное нажатие боковой кнопки).'
+    : '🔒 To keep your toddler inside the game: Android — Screen Pinning, iOS — Guided Access (triple-click side button).');
+
   const ver = el('div', 'parent-status', 'Игралочка · ' + (appV ? 'v' + appV[1] : ''));
   const close = el('button', 'parent-close', '✕');
   close.addEventListener('click', () => ov.remove());
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 
-  card.append(dlBtn, status, famBtn, famStatus, updBtn, ver, close);
+  card.append(dlBtn, status, famBtn, famStatus, updBtn, kioskTip, ver, close);
   ov.appendChild(card);
   document.body.appendChild(ov);
 }
@@ -1444,18 +1491,51 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/* enter full screen on the first tap on touch devices (Android). iOS iPhone has
-   no Fullscreen API — there you get full screen via Add to Home Screen. */
+/* fullscreen: an explicit ⛶ button (so the toddler can't reach browser chrome)
+   plus the original auto-request on the first tap on touch devices (Android).
+   iOS iPhone has no Fullscreen API — there full screen comes via Add to Home
+   Screen; the button hides itself when the API is unavailable. */
+const fsAvailable = () =>
+  !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isStandalone = () =>
+  window.matchMedia('(display-mode: fullscreen)').matches ||
+  window.matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+const inFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req && !inFullscreen()) { try { req.call(el); } catch (e) { /* ignore */ } }
+}
+
+(function initFsButton() {
+  const b = document.getElementById('fsBtn');
+  if (!b) return;
+  if (!fsAvailable() || isStandalone()) { b.hidden = true; return; }
+  b.hidden = false;
+  const sync = () => { b.textContent = inFullscreen() ? '⇲' : '⛶'; };
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, sync));
+  // Enter: a normal (toddler-proofed) tap. Exit: HOLD 1.2s — a barrier gesture
+  // toddlers can't perform, so the child can't accidentally leave fullscreen.
+  makeTappable(b, () => { if (!inFullscreen()) enterFullscreen(); });
+  let fsHold = null;
+  b.addEventListener('pointerdown', () => {
+    if (!inFullscreen()) return;
+    clearTimeout(fsHold);
+    fsHold = setTimeout(() => {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { exit.call(document); } catch (e) { /* ignore */ } }
+    }, 1200);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
+    b.addEventListener(ev, () => clearTimeout(fsHold)));
+  sync();
+})();
+
 (function () {
   if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
   document.addEventListener('pointerdown', () => {
-    const el = document.documentElement;
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    const standalone = window.matchMedia('(display-mode: fullscreen)').matches ||
-      window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (req && !standalone && !document.fullscreenElement && !document.webkitFullscreenElement) {
-      try { req.call(el); } catch (e) { /* ignore */ }
-    }
+    if (!isStandalone() && !inFullscreen()) enterFullscreen();
   }, { once: true });
 })();
 

@@ -1,34 +1,68 @@
 {
  "animals": {
   "bee": [
-   "bee_photo.jpg"
+   "bee_photo.jpg",
+   "bee_photo_2.jpg",
+   "bee_photo_3.jpg",
+   "bee_photo_4.jpg",
+   "bee_photo_5.jpg"
   ],
   "cat": [
-   "cat_photo.jpg"
+   "cat_photo.jpg",
+   "cat_photo_2.jpg",
+   "cat_photo_3.jpg",
+   "cat_photo_4.jpg",
+   "cat_photo_5.jpg"
   ],
   "cow": [
-   "cow_photo.jpg"
+   "cow_photo.jpg",
+   "cow_photo_4.jpg",
+   "cow_photo_5.jpg"
   ],
   "dog": [
-   "dog_photo.jpg"
+   "dog_photo.jpg",
+   "dog_photo_2.jpg",
+   "dog_photo_3.jpg",
+   "dog_photo_4.jpg",
+   "dog_photo_5.jpg"
   ],
   "elephant": [
-   "elephant_photo.jpg"
+   "elephant_photo.jpg",
+   "elephant_photo_2.jpg",
+   "elephant_photo_3.jpg"
   ],
   "frog": [
-   "frog_photo.jpg"
+   "frog_photo.jpg",
+   "frog_photo_2.jpg",
+   "frog_photo_3.jpg",
+   "frog_photo_4.jpg"
   ],
   "horse": [
-   "horse_photo.jpg"
+   "horse_photo.jpg",
+   "horse_photo_2.jpg",
+   "horse_photo_3.jpg",
+   "horse_photo_4.jpg",
+   "horse_photo_5.jpg"
   ],
   "monkey": [
-   "monkey_photo.jpg"
+   "monkey_photo.jpg",
+   "monkey_photo_2.jpg",
+   "monkey_photo_3.jpg",
+   "monkey_photo_4.jpg"
   ],
   "mouse": [
-   "mouse_photo.jpg"
+   "mouse_photo.jpg",
+   "mouse_photo_2.jpg",
+   "mouse_photo_3.jpg",
+   "mouse_photo_4.jpg",
+   "mouse_photo_5.jpg"
   ],
   "rabbit": [
-   "rabbit_photo.jpg"
+   "rabbit_photo.jpg",
+   "rabbit_photo_2.jpg",
+   "rabbit_photo_3.jpg",
+   "rabbit_photo_4.jpg",
+   "rabbit_photo_5.jpg"
   ]
  },
  "colors": {
@@ -97,8 +131,8 @@
    "moon_photo.jpg"
   ],
   "rain": [
-   "rain_photo_0.jpg",
-   "rain_photo.jpg"
+   "rain_photo.jpg",
+   "rain_photo_0.jpg"
   ],
   "rainbow": [
    "rainbow_photo.jpg"
@@ -208,60 +242,94 @@
  },
  "food": {
   "bread": [
-   "bread_photo.jpg"
+   "bread_photo.jpg",
+   "bread_photo_2.jpg",
+   "bread_photo_3.jpg"
   ],
   "cheese": [
-   "cheese_photo.jpg"
+   "cheese_photo.jpg",
+   "cheese_photo_2.jpg",
+   "cheese_photo_3.jpg"
   ],
   "cookie": [
-   "cookie_photo.jpg"
+   "cookie_photo.jpg",
+   "cookie_photo_2.jpg",
+   "cookie_photo_3.jpg"
   ],
   "egg": [
-   "egg_photo.jpg"
+   "egg_photo.jpg",
+   "egg_photo_2.jpg",
+   "egg_photo_3.jpg"
   ],
   "juice": [
-   "juice_photo.jpg"
+   "juice_photo.jpg",
+   "juice_photo_2.jpg",
+   "juice_photo_4.jpg"
   ],
   "milk": [
-   "milk_photo.jpg"
+   "milk_photo.jpg",
+   "milk_photo_2.jpg",
+   "milk_photo_3.jpg"
   ],
   "pasta": [
-   "pasta_photo.jpg"
+   "pasta_photo.jpg",
+   "pasta_photo_2.jpg",
+   "pasta_photo_3.jpg"
   ],
   "porridge": [
    "porridge_photo.jpg"
   ],
   "soup": [
-   "soup_photo.jpg"
+   "soup_photo.jpg",
+   "soup_photo_2.jpg",
+   "soup_photo_3.jpg"
   ],
   "water": [
-   "water_photo.jpg"
+   "water_photo.jpg",
+   "water_photo_2.jpg",
+   "water_photo_3.jpg"
   ]
  },
  "emotions": {
   "angry": [
-   "angry_photo.jpg"
+   "angry_photo.jpg",
+   "angry_photo_2.jpg",
+   "angry_photo_3.jpg"
   ],
   "happy": [
-   "happy_photo.jpg"
+   "happy_photo.jpg",
+   "happy_photo_2.jpg",
+   "happy_photo_3.jpg"
   ],
   "loving": [
-   "loving_photo.jpg"
+   "loving_photo.jpg",
+   "loving_photo_2.jpg",
+   "loving_photo_3.jpg"
   ],
   "sad": [
-   "sad_photo.jpg"
+   "sad_photo.jpg",
+   "sad_photo_2.jpg",
+   "sad_photo_3.jpg"
   ],
   "scared": [
-   "scared_photo.jpg"
+   "scared_photo.jpg",
+   "scared_photo_2.jpg",
+   "scared_photo_3.jpg"
   ],
   "silly": [
-   "silly_photo.jpg"
+   "silly_photo.jpg",
+   "silly_photo_2.jpg",
+   "silly_photo_3.jpg"
   ],
   "sleepy": [
-   "sleepy_photo.jpg"
+   "sleepy_photo.jpg",
+   "sleepy_photo_2.jpg",
+   "sleepy_photo_3.jpg"
   ],
   "surprised": [
-   "surprised_photo.jpg"
+   "surprised_photo.jpg",
+   "surprised_photo_2.jpg",
+   "surprised_photo_3.jpg"
   ]
  }
 }

@@ -690,6 +690,8 @@ const STYLES = [
     desc: 'soft 3D rendered cartoon, smooth rounded shapes, gentle shading, big friendly eyes, glossy Pixar-like look, soft studio lighting' },
   { key: 'photo', label: '📷 Фотореалистичный / Photorealistic',
     desc: 'a real, lifelike color photograph of the actual real subject, shot on a DSLR, real-world materials and textures, soft natural lighting, sharp focus, high detail — a genuine photograph, NOT a toy, NOT a plush, NOT a stuffed animal, NOT clay, NOT a cartoon or illustration or render' },
+  { key: 'photo_scene', label: '📸 Фото-сценка / Photo in real life', scene: true,
+    desc: 'a real, lifelike DSLR photograph of the subject in its natural everyday setting, with the subject large, sharp and unmistakably in the foreground while a warm child-friendly scene surrounds it — for example a toddler’s hand playing with a toy car on a nursery floor, or a cow standing in a sunny farm meadow; soft natural light, shallow depth of field with the background gently blurred — a genuine photograph, NOT a catalog shot on a plain background, NOT staged studio product photography, NOT a cartoon, illustration or render' },
   { key: 'lego', label: '🧱 Лего / LEGO bricks',
     desc: 'built entirely from colorful LEGO bricks, glossy plastic studs, blocky toy construction, playful and chunky' },
   { key: 'plasticine', label: '🎨 Пластилин / Plasticine',
@@ -719,6 +721,40 @@ if (savedStyle && STYLES.some((s) => s.key === savedStyle)) genStyle.value = sav
 
 function currentStyle() {
   return STYLES.find((s) => s.key === genStyle.value) || STYLES[0];
+}
+
+// ------------------------------------------------------------- Variety hints
+// Identical prompts make image models converge on the stereotype (every horse
+// brown, every dog the same breed). Each prefill / Auto-write gets a random
+// combination of safe, realism-preserving variation axes, so the up-to-5
+// variants per word actually look different.
+const VARIETY = {
+  look: [
+    'give the subject a less common natural colour or pattern — explicitly NOT the most stereotypical one',
+    'pick an unusual but realistic breed or variety of the subject',
+    'give the subject distinctive natural markings or details',
+    'show a young / baby version of the subject',
+    'use a colour scheme different from the most common depiction of the subject',
+  ],
+  pose: [
+    'the subject is standing calmly',
+    'the subject is sitting or resting',
+    'the subject is in gentle motion',
+    'the subject is playing or being used',
+    'the subject looks toward the viewer',
+  ],
+  view: [
+    'side view',
+    'three-quarter view',
+    'front view',
+    'slightly elevated camera angle',
+    'eye-level close-up',
+  ],
+};
+
+function varietyHint() {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  return `${pick(VARIETY.look)}; ${pick(VARIETY.pose)}; ${pick(VARIETY.view)}`;
 }
 
 // ------------------------------------------------------------- Image format / aspect ratio
@@ -754,13 +790,25 @@ function currentFormat() {
 }
 
 function buildPrompt(name, style) {
-  return `A single ${name} for a toddler's picture-learning game. Style (most important, follow exactly): ${style.desc}. One object only, centered on a plain white background, child-appropriate and not scary, no text, no watermark, no border. Image in ${currentFormat().phrase}.`;
+  // Scene styles put the subject in a real-life situation; object styles isolate
+  // it on a plain background. The composition line must match the style.
+  const intro = style.scene
+    ? `A real-life scene featuring ${name} for a toddler's picture-learning game.`
+    : `A single ${name} for a toddler's picture-learning game.`;
+  const comp = style.scene
+    ? `The ${name} must be in the foreground — large, sharp and instantly recognizable; keep the scene simple and uncluttered around it, child-appropriate and not scary, no text, no watermark, no border.`
+    : `One object only, centered on a plain white background, child-appropriate and not scary, no text, no watermark, no border.`;
+  return `${intro} Style (most important, follow exactly): ${style.desc}. ${comp} Variety (do not repeat previous generations): ${varietyHint()} — while keeping ${name} instantly recognizable to a small child. Image in ${currentFormat().phrase}.`;
 }
 
 function prefillPrompt() {
   const name = currentItemName();
   if (name) genPrompt.value = buildPrompt(name, currentStyle());
 }
+
+// 🎲 — same item & style, new random variety hint
+const btnRollPrompt = document.getElementById('btnRollPrompt');
+if (btnRollPrompt) btnRollPrompt.addEventListener('click', prefillPrompt);
 
 genStyle.addEventListener('change', () => {
   localStorage.setItem(LS_STYLE, genStyle.value);
@@ -1083,6 +1131,9 @@ Composition requirements:
 - Do not include written labels, captions, logos, watermarks, or distracting text.
 - Avoid scary, unsafe, violent, or overly complex elements.
 
+Variety requirement:
+Generations must differ from each other — never default to the most stereotypical depiction (not every horse brown, not every dog the same breed). Vary natural colors, breeds/varieties, poses and camera angles while keeping "{name}" instantly recognizable to a small child. For this generation, prefer: {variety}.
+
 Output format:
 The image must be in {format}.
 
@@ -1115,7 +1166,7 @@ function getPromptModel() {
 }
 
 const LS_PROMPT_TEMPLATE_VER = 'fe-prompt-template-v';
-const PROMPT_TEMPLATE_VERSION = '2'; // bump to push a new default to everyone (replaces the stored one once)
+const PROMPT_TEMPLATE_VERSION = '3'; // bump to push a new default to everyone (replaces the stored one once)
 
 if (promptTemplateInput) {
   // One-time migration so a shipped default actually reaches devices that have an
@@ -1152,7 +1203,8 @@ function buildAutoWritePrompt(name) {
     .split('{name}').join(name)
     .split('{category}').join(categoryLabel())
     .split('{style}').join(currentStyle().desc)
-    .split('{format}').join(currentFormat().phrase);
+    .split('{format}').join(currentFormat().phrase)
+    .split('{variety}').join(varietyHint());
 }
 
 // Remember the chosen image model across reloads

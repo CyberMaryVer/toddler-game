@@ -231,7 +231,7 @@
                   <button id="btnSaveTemplate" type="button" class="btn-primary">Save instructions</button>
                   <button id="btnResetTemplate" type="button" class="btn-secondary-save">Reset to default</button>
                 </div>
-                <span class="field-hint">Only the ✨ <b>Auto-write</b> button uses these instructions (a text model writes the image prompt from them). The auto-fill when you pick an item is a separate quick draft and does not use them. Placeholders: <code>{name}</code>, <code>{category}</code>, <code>{style}</code>, <code>{format}</code>.</span>
+                <span class="field-hint">Only the ✨ <b>Auto-write</b> button uses these instructions (a text model writes the image prompt from them). The auto-fill when you pick an item is a separate quick draft and does not use them. Placeholders: <code>{name}</code>, <code>{category}</code>, <code>{style}</code>, <code>{format}</code>, <code>{variety}</code> (random per generation).</span>
               </div>
             </div>
 
@@ -281,6 +281,7 @@
               <div class="input-group">
                 <div class="label-row">
                   <label>Image Prompt</label>
+                  <button id="btnRollPrompt" class="btn-wand" type="button" title="Re-roll the quick prompt with a new random variety hint (color/breed/pose/angle)">🎲</button>
                   <button id="btnGenPrompt" class="btn-wand" type="button" title="Auto-write a prompt for the selected item with a fast AI model">
                     <span id="promptSpinner" class="spinner"></span>
                     <svg class="wand-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4V2"></path><path d="M15 10V8"></path><path d="M12.5 6.5h-2"></path><path d="M19.5 6.5h-2"></path><path d="m3 21 9-9"></path><path d="M12.5 12.5 14 14"></path><path d="M19 13v-2"></path><path d="M21.5 12h-2"></path></svg>

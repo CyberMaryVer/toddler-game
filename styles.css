@@ -651,3 +651,55 @@ main {
 .puzzle-piece.dragging { box-shadow: 0 12px 30px rgba(40, 60, 90, 0.4); transform: none !important; }
 .puzzle-tray { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; min-height: 80px; }
 .puzzle-tray .puzzle-piece { transform: scale(0.62); margin: -14px; }
+
+/* ---------- toddler-proofing pass (research-informed) ---------- */
+
+/* fullscreen toggle looks like the other topbar buttons */
+#fsBtn {
+  min-width: 58px;
+  height: 58px;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 rgba(70, 90, 120, 0.18);
+  font-size: 26px;
+  font-weight: 700;
+  transition: transform 0.08s ease;
+}
+#fsBtn:active { transform: scale(0.9); }
+#fsBtn[hidden] { display: none; }
+
+@media (max-width: 560px) {
+  /* research: ≥2cm targets, primary objects far larger; generous isolation gaps */
+  .grid { gap: 16px; }
+  .grid-letters { grid-template-columns: repeat(4, 1fr); }
+
+  .home-icon  { font-size: clamp(56px, 16vw, 96px); }
+  .home-label { font-size: 22px; }
+  .letter-tile { font-size: clamp(52px, 15vw, 80px); }
+  .number-tile .num { font-size: clamp(52px, 14vw, 76px); }
+  .pip { width: 14px; height: 14px; }
+  .imgwrap .emoji { font-size: clamp(64px, 20vw, 110px); }
+  .card .caption { font-size: 20px; }
+  .mem-front { font-size: clamp(48px, 13vw, 68px); }
+  .feed-food { font-size: clamp(44px, 12vw, 64px); }
+  .door-front { font-size: clamp(48px, 12vw, 72px); }
+
+  /* stronger tile presence: deeper shadow reads as "pressable" */
+  .tile { box-shadow: 0 7px 0 rgba(70, 90, 120, 0.2), 0 12px 26px rgba(70, 90, 120, 0.16); }
+
+  /* dead zone at the bottom edge: toddlers rest their wrists there (Sesame p.11) */
+  main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+  /* full-height game screens re-budgeted for the extra 64px of bottom padding,
+     so bubbles/feeding never make the page scrollable */
+  .bubble-area { height: calc(100vh - 214px); height: calc(100dvh - 214px); }
+  .feed-wrap { min-height: calc(100dvh - 234px); }
+}
+
+/* narrow phones: the title yields, the three service buttons never overflow */
+#topbar h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 360px) {
+  #homeBtn, #langBtn, #fsBtn { min-width: 48px; height: 52px; padding: 0 8px; font-size: 22px; }
+  #langBtn { font-size: 17px; }
+}
