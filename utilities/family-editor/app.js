@@ -1294,7 +1294,7 @@ function confirmDialog(message, okLabel = 'Confirm') {
 
 // -------------------------------------------------- Current-in-game thumbnails
 // Shows the selected item's button icon and its on-click image, each with a ×
-// that resets just that slot to the default (emoji/swatch).
+// that resets just that slot to the default (drawing/emoji/swatch).
 const currentAssets = document.getElementById('currentAssets');
 let caRenderToken = 0; // guards against overlapping async renders double-appending
 
@@ -1343,6 +1343,12 @@ function fallbackNode(item, cat) {
     const d = document.createElement('div');
     d.className = 'ca-shape';
     d.innerHTML = shapeSVG(item.key, item.color);
+    return d;
+  }
+  if (typeof DRAWN_TOPICS !== 'undefined' && DRAWN_TOPICS.includes(cat)) { // fruits, toys, food: drawn in the game's style
+    const d = document.createElement('div');
+    d.className = 'ca-shape';
+    d.innerHTML = thingSVG(item);
     return d;
   }
   const e = document.createElement('div');

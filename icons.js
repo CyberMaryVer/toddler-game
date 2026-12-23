@@ -1,7 +1,9 @@
 /* Menu pictures in the style of the monsters: flat bright fills, one darker outline, living eyes.
    ICONS[id]() returns inline SVG markup for viewBox 0 0 200 200; ICONS.letters('ru' | 'en').
    Plain script, loaded after monsters.js: uses INK, shade() and monsterEye(). */
-const ICONS = (() => {
+
+/* The brushes every drawing shares, so all of them come from one hand. */
+const PEN = (() => {
   const RED = '#f25c54', ORANGE = '#ff9f2e', YELLOW = '#ffd23e', GREEN = '#43c06b', BLUE = '#2f9bff', PURPLE = '#8e6bff', PINK = '#ff7eb6';
   const SKIN = '#ffd9b5', CREAM = '#ffe6c7', STEEL = '#9aa8c7';
   const WARM = { [YELLOW]: '#b88000', [SKIN]: '#b5764a', [CREAM]: '#c79a5a' }; // plain shade() turns pale yellows into olive
@@ -37,8 +39,14 @@ const ICONS = (() => {
     return cheeks(x, y + r * 1.5, cheek, r * 0.5, on) + eyes(x, y, dx, r)
       + (mouth ? laugh(x, m - 1, r * 1.05, r * 1.3, r < 13 ? 4 : 5) : smile(x, m, r * 0.95, s));
   };
-
   const polar = (x, y, r, a) => `${(x + r * Math.cos(a)).toFixed(1)} ${(y + r * Math.sin(a)).toFixed(1)}`;
+
+  return { RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK, SKIN, CREAM, STEEL, WARM, dk, J, P, L, F, C, E, R, G, fat, soft, eye, eyes, ROSY, cheeks, smile, happy, laugh, face, polar };
+})();
+
+const ICONS = (() => {
+  const { RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK, SKIN, CREAM, STEEL, dk, J, P, L, F, C, E, R, G, fat, soft, eye, eyes, cheeks, smile, happy, laugh, face, polar } = PEN;
+
   const star = (x, y, big, small, n) => {
     let d = '';
     for (let i = 0; i < n * 2; i++) d += (i ? 'L' : 'M') + polar(x, y, i % 2 ? small : big, (i / n - 0.5) * Math.PI);
@@ -62,7 +70,6 @@ const ICONS = (() => {
         + cheeks(151, 141, 31, 6.5, b) + eyes(151, 117, 16.5, 14) + laugh(151, 142, 18, 25);
     },
 
-    /* one eye on 1, two on 2, three on 3 */
     /* one eye on 1, two on 2, three on 3 */
     numbers: () => fat('M22 62 L34 48 V175', RED, 22) + eye(33, 36, 16) + smile(34, 62, 8, 5)
       + fat('M74 57 C71 31 104 31 104 55 C104 92 78 130 74 175 H102', YELLOW, 22) + C(89, 52, 16, YELLOW, 0) + cheeks(89, 64, 20, 4.5) + eyes(89, 45, 12.2, 11) + smile(89, 62, 8, 5)

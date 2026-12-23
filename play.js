@@ -325,7 +325,7 @@ function renderFeeding() {
 
   const put = (card, food) => { // a new food in the gap: something not on the tray yet
     card._food = food || pickOne(foods.filter((f) => !cards.some((c) => c._food === f)));
-    card.appendChild(el('span', 'food fresh', card._food.it.emoji));
+    card.appendChild(el('span', 'food fresh', thingSVG(card._food.it, false)));
   };
 
   const arrive = () => {
@@ -338,7 +338,7 @@ function renderFeeding() {
     body.innerHTML = critterSVG(eater.key);
     replay(pet, 'm-enter');
     const love = foods.find((f) => f.it.key === FAVOURITE[eater.key]);
-    wish.textContent = love.it.emoji;
+    wish.innerHTML = thingSVG(love.it, false);
     wish.hidden = false;
     if (!cards.some((c) => c._food === love)) { // the favourite is always on the tray
       const card = pickOne(cards.filter((c) => !c._held)); // not out of the child's fingers
@@ -519,7 +519,7 @@ function renderMemory() {
     const front = el('div', 'mem-front', sleeperSVG(color));
     front.style.background = color;
     const back = el('div', 'mem-back');
-    back.appendChild(imgOrEmoji(`assets/${item.cat}/${item.it.key}.png`, item.it.emoji));
+    back.appendChild(imgOrEmoji(`assets/${item.cat}/${item.it.key}.png`, drawnOrEmoji(item.cat, item.it)));
     flip.append(front, back);
     card.appendChild(flip);
     card._item = item;

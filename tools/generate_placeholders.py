@@ -7,7 +7,7 @@ Every sound/image the game uses gets:
 
 Placeholders are intentionally minimal and auto-detected by the game:
   - silent 0.05 s .wav  -> the game speaks with the device voice instead;
-  - 1x1 px image        -> the game shows the matching emoji instead.
+  - 1x1 px image        -> the game shows its own drawing or the matching emoji instead.
 Replace a placeholder with a real file of the same name and the game uses it
 automatically — no code changes.
 
@@ -378,7 +378,7 @@ def main() -> None:
             put_txt(img.with_name(img.name + ".txt"),
                     f'Image generation prompt: "{prompt}."\n'
                     f"Replace this 1x1 placeholder PNG with the generated image, keeping the name "
-                    f"'{key}.png'. Until replaced, the game shows the {emoji} emoji.")
+                    f"'{key}.png'. Until replaced, the game shows {'its own drawing' if topic in ('fruits', 'toys', 'food') else f'the {emoji} emoji'}.")
             for lang, word in (("en", en), ("ru", ru)):
                 p = ASSETS / topic / f"{lang}_{key}.wav"
                 put_media(p, wav)
@@ -407,7 +407,7 @@ family pictures are real photos instead.
 Placeholders are auto-detected by the game:
 
 - **silent 0.05 s `.wav`** → the game speaks with the device voice instead;
-- **1x1 px image** → the game shows an emoji instead.
+- **1x1 px image** → the game shows its own drawing (fruits, toys, food) or an emoji instead.
 
 Replace a placeholder with a real file **of the same name** and the game picks it
 up automatically. To recreate missing placeholders (existing files are never

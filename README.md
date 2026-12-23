@@ -60,8 +60,8 @@ Everything in `assets/` is currently a **placeholder that already works**:
 - Placeholder **sounds** are silent — the game detects this and speaks with the
   built-in device voice (Russian and English) instead. So the game is fully
   playable right now.
-- Placeholder **images** are 1×1 px — the game detects this and shows a big
-  emoji instead.
+- Placeholder **images** are 1×1 px — the game detects this and shows its own
+  drawing (fruits, toys, food) or a big emoji instead.
 
 Next to every asset there is a `<filename>.txt` describing exactly what should
 be there: what to record for sounds, an image-generation prompt for pictures.
@@ -105,10 +105,12 @@ your real assets are safe.
 ## Files
 
 - `index.html` — open this to play
-- `data.js` — all words, names, colors, animals (edit here to add/change content)
+- `data.js` — all words, names, colors, animals (edit here to add/change content;
+  a new fruit, toy or food shows its emoji until it gets a drawing in `things.js`)
 - `monsters.js` — monster drawings (SVG) and the three monster games
 - `critters.js` — the other drawings (animals, hiding places, colouring pages, jigsaw outline) and small shared helpers
-- `icons.js` — pictures of the menu: every game, the tabs and the buttons (`iconSVG(id)`), same style as the monsters
+- `things.js` — fruits, toys and food in the same style (`thingSVG(key)`; `thingSVG(key, false)` is the same food without a face, for the feeding game)
+- `icons.js` — `PEN`, the brushes all drawings share, and the pictures of the menu: every game, the tabs and the buttons (`iconSVG(id)`), same style as the monsters
 - `play.js` — peekaboo, bubbles, feeding, pairs, puzzle, colouring, drawing
 - `app.js` — everything else: layout, menu, word games
 - `styles.css` — looks

@@ -5,7 +5,7 @@
      use, so anything the child has opened once works offline afterwards.
    On every release set V to the same number as ?v= in index.html: it drops the
    old cache and precaches the new code, so even a first visit works offline. */
-const V = '20';
+const V = '21';
 const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',
@@ -15,6 +15,7 @@ const SHELL = [
   './monsters.js?v=' + V,
   './critters.js?v=' + V,
   './icons.js?v=' + V,
+  './things.js?v=' + V,
   './play.js?v=' + V,
   './app.js?v=' + V,
   './manifest.webmanifest',
@@ -24,9 +25,15 @@ const SHELL = [
   './apple-touch-icon.png',
 ];
 
+// the family editor runs on this address: a saved picture must show at once
+const EDITING = self.location.hostname === 'localhost';
+
+// only this version's cache: an old worker may still be writing to its own while it is being replaced
+const kept = (req) => caches.match(req, { cacheName: CACHE });
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -51,7 +58,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(req, copy));
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => kept(req))
     );
     return;
   }
@@ -68,7 +75,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put('./index.html', copy));
           return res;
         })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+        .catch(() => kept('./index.html').then((r) => r || kept('./')))
     );
     return;
   }
@@ -78,17 +85,16 @@ self.addEventListener('fetch', (event) => {
   const range = req.headers.get('range');
   const whole = range ? new Request(req.url) : req;
   const give = (res) => (range ? partOf(res, range) : res);
+  // a picture may be replaced under the same name: ask the server, not the browser's own cache
+  const ask = () => fetch(whole, { cache: 'no-cache' }).then((res) => {
+    if (res && res.ok && new URL(req.url).origin === self.location.origin) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(whole, copy));
+    }
+    return res;
+  });
   event.respondWith(
-    caches.match(whole).then((cached) => {
-      if (cached) return give(cached);
-      return fetch(whole).then((res) => {
-        if (res && res.ok && new URL(req.url).origin === self.location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(whole, copy));
-        }
-        return give(res);
-      });
-    })
+    (EDITING ? ask().catch(() => kept(whole)) : kept(whole).then((cached) => cached || ask())).then(give)
   );
 });
 

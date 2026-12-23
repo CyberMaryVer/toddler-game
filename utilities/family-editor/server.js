@@ -60,15 +60,15 @@ if (EDITOR_ENABLED) {
 if (EDITOR_ENABLED) {
 
 // 1x1 transparent PNG — the game treats any image <=8px as a placeholder and
-// shows the emoji instead. Writing this back = "revert to default (emoji)".
+// shows its own drawing or the emoji instead. Writing this back = "revert to default".
 const PLACEHOLDER_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
   'base64'
 );
 
-app.get('/data.js', (req, res) => {
-  res.sendFile(path.join(__dirname, '../../data.js'));
-});
+for (const file of ['data.js', 'monsters.js', 'icons.js', 'things.js']) { // the editor page uses the game's own code
+  app.get('/' + file, (req, res) => res.sendFile(path.join(__dirname, '../..', file)));
+}
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {

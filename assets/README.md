@@ -7,7 +7,7 @@ family pictures are real photos instead.
 Placeholders are auto-detected by the game:
 
 - **silent 0.05 s `.wav`** → the game speaks with the device voice instead;
-- **1x1 px image** → the game shows an emoji instead.
+- **1x1 px image** → the game shows its own drawing (fruits, toys, food) or an emoji instead.
 
 Replace a placeholder with a real file **of the same name** and the game picks it
 up automatically. To recreate missing placeholders (existing files are never

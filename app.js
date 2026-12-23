@@ -3,7 +3,8 @@
 
    Asset fallback rules:
    - a .wav shorter than 0.15 s is a placeholder → the device voice (speechSynthesis) speaks instead;
-   - an image 8×8 px or smaller (or missing) is a placeholder → the emoji is shown instead.
+   - an image 8×8 px or smaller (or missing) is a placeholder → the drawing from things.js
+     (fruits, toys, food) or the emoji is shown instead.
    Drop real files into assets/ with the same names and they take over automatically. */
 'use strict';
 
@@ -447,6 +448,10 @@ function imgOrEmoji(src, fallback, fit) {
   return wrap;
 }
 
+/* fruits, toys and food are drawn in the monsters' style; other topics have their emoji */
+const drawnOrEmoji = (topic, item) =>
+  (DRAWN_TOPICS.includes(topic) ? el('div', 'art', thingSVG(item)) : item.emoji);
+
 /* ---------- one-screen layout ----------
    Under-3s don't look for things below the fold, so nothing scrolls: tiles are
    sized to the free space, and long lists are turned like pages. */
@@ -771,11 +776,11 @@ function renderVocab(topic) {
     const b = el('button', 'tile card');
     b.dataset.item = item.key;
     b.style.background = '#ffffff';
-    b.appendChild(imgOrEmoji(`assets/${topic}/${item.key}.png`, item.emoji));
+    b.appendChild(imgOrEmoji(`assets/${topic}/${item.key}.png`, drawnOrEmoji(topic, item)));
     b.appendChild(caption(item[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/${topic}/${state.lang}_${item.key}.wav`, item[state.lang], state.lang);
-      showBig(imgOrEmoji(pickVariant(topic, item.key), item.emoji), BIG_IMG_HOLD);
+      showBig(imgOrEmoji(pickVariant(topic, item.key), drawnOrEmoji(topic, item)), BIG_IMG_HOLD);
     });
     warmVariants(topic, item.key);
     return b;
