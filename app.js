@@ -10,6 +10,7 @@
 const state = {
   lang: (localStorage.getItem('tg-lang') === 'en') ? 'en' : 'ru',
   screen: 'home',
+  world: localStorage.getItem('tg-world') || 'monsters',
 };
 
 const T = {
@@ -28,21 +29,48 @@ const T = {
     food:      { ru: 'Еда',       en: 'Food',      icon: '🥣', tint: '#ffdf9e' },
     emotions:  { ru: 'Эмоции',    en: 'Emotions',  icon: '😊', tint: '#e4bdff' },
     peekaboo:  { ru: 'Ку-ку!',    en: 'Peekaboo',  icon: '🚪', tint: '#ffb9d5' },
-    bubbles:   { ru: 'Пузырики',  en: 'Bubbles',   icon: '🫧', tint: '#b3e8ff' },
+    bubbles:   { ru: 'Пузырики',  en: 'Bubbles',   icon: () => BUBBLES_ICON, tint: '#b3e8ff' },
     coloring:  { ru: 'Раскраска', en: 'Coloring',  icon: '🖍️', tint: '#c9f5a5' },
     drawing:   { ru: 'Рисовалка', en: 'Drawing',   icon: '✏️', tint: '#b9d4ff' },
     memory:    { ru: 'Найди пару', en: 'Pairs',    icon: '🃏', tint: '#aef0c3' },
     puzzle:    { ru: 'Пазл',      en: 'Puzzle',    icon: '🧩', tint: '#d4c3ff' },
     feeding:   { ru: 'Покорми!',  en: 'Feed me!',  icon: '🍽️', tint: '#ffd2a8' },
+    maker:     { ru: 'Мой монстрик', en: 'My monster', icon: () => monsterSVG(myMonster()),   tint: '#d9ccff' },
+    choir:     { ru: 'Песенки',   en: 'Sing!',     icon: () => monsterSVG(CHOIR_MONSTER), tint: '#ffe28a' },
+    yum:       { ru: 'Ням-ням',   en: 'Yum-yum',   icon: () => monsterSVG(YUM_MONSTER),   tint: '#b6ecff' },
   },
 };
+
+/* drawn, because the 🫧 emoji is missing on older phones */
+const BUBBLES_ICON = '<svg class="bubbles-icon" viewBox="0 0 100 100" aria-hidden="true">' +
+  [[36, 58, 28], [74, 34, 18], [72, 78, 12]].map(([x, y, r]) =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" fill-opacity=".55" stroke="#3fa9e0" stroke-width="4"/>` +
+    `<path d="M${x - r * 0.55} ${y - r * 0.1} Q${x - r * 0.5} ${y - r * 0.55} ${x - r * 0.05} ${y - r * 0.58}" fill="none" stroke="#ffffff" stroke-width="${(r * 0.2).toFixed(1)}" stroke-linecap="round"/>`).join('') +
+  '</svg>';
+
+/* the home screen is split into picture tabs, so every choice fits on one screen */
+const WORLDS = [
+  { id: 'monsters', ru: 'Монстрики', en: 'Monsters', icon: () => monsterSVG(CHOIR_MONSTER), tint: '#cdbcff',
+    games: ['maker', 'choir', 'yum'] },
+  { id: 'play',  ru: 'Играть',   en: 'Play',  icon: '🎈', tint: '#ffb3cd',
+    games: ['peekaboo', 'bubbles', 'feeding', 'memory', 'puzzle'] },
+  { id: 'art',   ru: 'Рисовать', en: 'Draw',  icon: '🖍️', tint: '#bdf0a0',
+    games: ['coloring', 'drawing', 'colors', 'shapes'] },
+  { id: 'words', ru: 'Слова',    en: 'Words', icon: '🐶', tint: '#ffd394',
+    games: ['animals', 'family', 'fruits', 'food', 'toys', 'transport'] },
+  { id: 'learn', ru: 'Учиться',  en: 'Learn', icon: '🔢', tint: '#a6d8ff',
+    games: ['letters', 'numbers', 'weather', 'emotions'] },
+];
+// a game added to T.games but not to a world must still be reachable
+Object.keys(T.games).filter((g) => !WORLDS.some((w) => w.games.includes(g)))
+  .forEach((g) => WORLDS[WORLDS.length - 1].games.push(g));
 
 const PALETTE = ['#ff6b6b', '#ffa94d', '#fab005', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac'];
 
 const $screen = document.getElementById('screen');
 const $title = document.getElementById('screenTitle');
 const $homeBtn = document.getElementById('homeBtn');
-const $langBtn = document.getElementById('langBtn');
+const $gearBtn = document.getElementById('gearBtn');
 
 /* ---------- tiny helpers ---------- */
 
@@ -53,6 +81,19 @@ const el = (tag, cls, html) => {
   return n;
 };
 const pad2 = (n) => String(n).padStart(2, '0');
+
+/* (re)start a one-shot CSS animation class; a leftover one would mask it */
+const ONE_SHOT = ['pop-anim', 'nudge', 'm-hop', 'm-enter', 'm-nope', 'm-chew'];
+function replay(node, cls) {
+  node.classList.remove(...ONE_SHOT);
+  void node.offsetWidth;
+  node.classList.add(cls);
+  node.addEventListener('animationend', function done(e) {
+    if (e.target !== node) return; // bubbled up from a child
+    node.removeEventListener('animationend', done);
+    node.classList.remove(cls);
+  });
+}
 
 /* ---------- audio: recorded files + device-voice fallback ---------- */
 
@@ -91,7 +132,9 @@ function speak(text, lang) {
 }
 
 let currentAudio = null;
+let voiceTurn = 0; // whose turn it is to speak; stale play() results are ignored
 function stopAllSound() {
+  voiceTurn++;
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
@@ -109,27 +152,49 @@ function playVoice(src, ttsText, ttsLang) {
 
   currentAudio = a;
   a.currentTime = 0;
+  const turn = voiceTurn;
   a.play().then(() => {
-    if (isFinite(a.duration) && a.duration < 0.15) {
+    if (turn === voiceTurn && isFinite(a.duration) && a.duration < 0.15) {
       a.pause();
       currentAudio = null;
       speak(ttsText, ttsLang);
     }
-  }).catch(() => speak(ttsText, ttsLang));
+  }).catch(() => {
+    // play() also rejects when a newer sound interrupts it — then stay silent
+    if (turn === voiceTurn) speak(ttsText, ttsLang);
+  });
+}
+
+/* names of games and worlds are spoken: children this age can't read captions */
+function sayName(id, names) {
+  playVoice(`assets/ui/${state.lang}_${id}.wav`, names[state.lang], state.lang);
 }
 
 /* short synthesized "pop" on every tap (no asset needed).
    Rate-limited: rapid taps across different tiles layer at most ~5 pops/sec
    instead of a machine-gun burst (sounds may overlap, never machine-gun). */
 let actx = null;
+function audioCtx() {
+  try {
+    // iPhone: play like the recorded voices do, even with the ringer switch on silent
+    if (!actx && navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch (e) { /* not supported → system default */ }
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state !== 'running') { // 'suspended', or 'interrupted' on iOS after a lock or a call
+      const woken = actx.resume();
+      if (woken && woken.catch) woken.catch(() => { /* needs a tap first */ });
+    }
+  } catch (e) { /* no Web Audio → silent */ }
+  return actx;
+}
 let lastPopAt = 0;
 function popSound() {
   const nowMs = Date.now();
   if (nowMs - lastPopAt < 180) return;
   lastPopAt = nowMs;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
+    audioCtx();
     const t = actx.currentTime;
     const o = actx.createOscillator();
     const g = actx.createGain();
@@ -211,7 +276,11 @@ function showBig(node, holdMs) {
 const TAP_COOLDOWN = 700;   // ms: same element acts at most once per this window
 const HOLDOVER_FREEZE = 350; // ms: actions frozen after a screen change / pop-up close
 let inputFreezeUntil = 0;
-function freezeInput(ms) { inputFreezeUntil = Math.max(inputFreezeUntil, Date.now() + ms); }
+let lastTransition = 0; // touches that began before it belong to what was on screen then
+function freezeInput(ms) {
+  lastTransition = Date.now();
+  inputFreezeUntil = Math.max(inputFreezeUntil, lastTransition + ms);
+}
 
 function fireTap(btn, e, onTap) {
   btn.classList.remove('pop-anim');
@@ -245,7 +314,7 @@ function fireTap(btn, e, onTap) {
 const TAP_MOVE = 26;
 function makeTappable(btn, onTap) {
   btn.type = 'button';
-  let sx = 0, sy = 0, active = false, moved = false, activeId = null;
+  let sx = 0, sy = 0, active = false, moved = false, activeId = null, downAt = 0;
 
   const onMove = (e) => {
     if (!active || e.pointerId !== activeId) return;
@@ -258,7 +327,8 @@ function makeTappable(btn, onTap) {
     if (!active || e.pointerId !== activeId) return;
     const wasTap = !moved;
     cleanup();
-    if (wasTap) fireTap(btn, e, onTap);
+    // a finger resting since before the change must not open a second game on release
+    if (wasTap && downAt >= lastTransition) fireTap(btn, e, onTap);
   };
   const onCancel = (e) => { if (e.pointerId === activeId) cleanup(); };
   function cleanup() {
@@ -274,6 +344,7 @@ function makeTappable(btn, onTap) {
     active = true;
     moved = false;
     activeId = e.pointerId;
+    downAt = Date.now();
     sx = e.clientX;
     sy = e.clientY;
     // listen on document so we still get the release if the finger drifts off
@@ -354,32 +425,190 @@ function imgOrEmoji(src, fallback, fit) {
   return wrap;
 }
 
-/* ---------- screens ---------- */
+/* ---------- one-screen layout ----------
+   Under-3s don't look for things below the fold, so nothing scrolls: tiles are
+   sized to the free space, and long lists are turned like pages. */
 
-function grid(cls) {
-  const g = el('div', 'grid ' + cls);
-  $screen.appendChild(g);
-  return g;
+let relayout = null;    // current screen's re-fit, called when the viewport changes
+let leaveScreen = null; // current screen's cleanup, called before the next one renders
+
+const TILE_GAP = 12;
+
+/* biggest tiles for n items in W×H; ratio = preferred height / width */
+function fitTiles(n, W, H, ratio = 1) {
+  let best = { side: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = (W - TILE_GAP * (cols - 1)) / cols;
+    const ch = (H - TILE_GAP * (rows - 1)) / rows;
+    const side = Math.min(cw, ch / ratio);
+    if (side > best.side) {
+      best = { side, cols, w: Math.min(cw, side * 1.25), h: Math.min(ch, side * ratio * 1.25) };
+    }
+  }
+  return best;
 }
 
+function applyTiles(box, f) {
+  box.style.setProperty('--s', Math.floor(f.side) + 'px');
+  box.style.setProperty('--w', Math.floor(f.w) + 'px');
+  box.style.setProperty('--h', Math.floor(f.h) + 'px');
+  // exactly f.cols per row; an incomplete last row is centred by flexbox
+  box.style.maxWidth = Math.ceil(f.cols * Math.floor(f.w) + (f.cols - 1) * TILE_GAP) + 'px';
+}
+
+function sizeTiles(box, n, H, ratio) {
+  applyTiles(box, fitTiles(n, box.parentElement.clientWidth, H, ratio));
+}
+
+/* a fixed set of tiles filling the screen (doors, memory cards) */
+function tileScreen(cls, n, ratio) {
+  const wrap = el('div', 'fill');
+  const box = el('div', 'tiles ' + cls);
+  wrap.appendChild(box);
+  $screen.appendChild(wrap);
+  relayout = () => sizeTiles(box, n, wrap.clientHeight, ratio);
+  relayout();
+  return box;
+}
+
+const PAGE_NAV_H = 84;
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/* a list of picture tiles, split into pages when they would get smaller than
+   minSide; pages turn with big arrows or a swipe and wrap around, so an arrow
+   never does nothing */
+function pagedTiles(cls, items, makeTile, minSide) {
+  const wrap = el('div', 'pager fill');
+  const box = el('div', 'tiles ' + cls);
+  const nav = el('div', 'pager-nav');
+  const dots = el('div', 'pager-dots');
+  const back = el('button', 'pager-btn', ARROW);
+  const fwd = el('button', 'pager-btn pager-fwd', ARROW);
+  back.setAttribute('aria-label', 'Previous');
+  fwd.setAttribute('aria-label', 'Next');
+  nav.append(back, dots, fwd);
+  wrap.append(box, nav);
+  $screen.appendChild(wrap);
+
+  let first = 0;       // index of the first item shown — survives a re-fit
+  let per = items.length;
+  let pages = 1;
+
+  const show = () => {
+    const page = Math.floor(first / per);
+    box.innerHTML = '';
+    items.slice(page * per, (page + 1) * per).forEach((it, i) => box.appendChild(makeTile(it, page * per + i)));
+    dots.innerHTML = '';
+    for (let p = 0; p < pages; p++) dots.appendChild(el('span', p === page ? 'on' : ''));
+  };
+  const turn = (dir) => {
+    if (pages < 2) return false;
+    first = ((Math.floor(first / per) + dir + pages) % pages) * per;
+    show();
+    freezeInput(HOLDOVER_FREEZE); // the tile that was here is a different one now
+  };
+
+  makeTappable(back, () => turn(-1));
+  makeTappable(fwd, () => turn(1));
+  onSwipe(wrap, turn);
+
+  const plan = (W, H) => {
+    const all = fitTiles(items.length, W, H);
+    if (all.side >= minSide) return { ...all, per: items.length };
+    let best = null;
+    for (let n = items.length - 1; n >= 1; n--) {
+      const f = fitTiles(n, W, H - PAGE_NAV_H);
+      if (n % f.cols) continue; // full rows only
+      if (f.side >= minSide) return { ...f, per: n };
+      if (!best || f.side > best.side) best = { ...f, per: n };
+    }
+    return best; // very low viewport: as large as it gets
+  };
+  relayout = () => {
+    const fit = plan(wrap.clientWidth, wrap.clientHeight);
+    per = fit.per;
+    pages = Math.ceil(items.length / per);
+    nav.hidden = pages < 2;
+    applyTiles(box, fit);
+    show();
+  };
+  relayout();
+}
+
+/* card label; --len (longest word) lets the stylesheet shrink it to the card */
+function caption(text) {
+  const c = el('div', 'caption', text);
+  c.style.setProperty('--len', Math.max(...text.split(' ').map((w) => w.length)));
+  return c;
+}
+
+function onSwipe(node, run) {
+  let x = 0, y = 0, id = null;
+  node.addEventListener('pointerdown', (e) => { if (e.isPrimary) { id = e.pointerId; x = e.clientX; y = e.clientY; } });
+  node.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    const dx = e.clientX - x;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - y) * 1.3) run(dx < 0 ? 1 : -1);
+  });
+}
+
+/* ---------- screens ---------- */
+
+const iconOf = (o) => (typeof o.icon === 'function' ? o.icon() : o.icon);
+
 function renderHome() {
-  const g = grid('grid-home');
-  for (const [id, game] of Object.entries(T.games)) {
-    const b = el('button', 'tile home-card');
-    b.dataset.game = id;
-    b.style.background = game.tint;
-    b.appendChild(el('div', 'home-icon', id === 'letters' ? (state.lang === 'ru' ? 'АБ' : 'AB') : game.icon));
-    b.appendChild(el('div', 'home-label', game[state.lang]));
-    makeTappable(b, () => go(id));
-    g.appendChild(b);
-  }
+  const wrap = el('div', 'home fill');
+  const tabs = el('div', 'worlds');
+  const box = el('div', 'tiles');
+  let world = WORLDS.find((w) => w.id === state.world) || WORLDS[0];
+
+  const showWorld = () => {
+    document.body.style.setProperty('--sky', world.tint);
+    tabs.querySelectorAll('.world').forEach((t) => t.classList.toggle('selected', t.dataset.world === world.id));
+    box.innerHTML = '';
+    world.games.forEach((id) => {
+      const game = T.games[id];
+      const b = el('button', 'tile home-card');
+      b.dataset.game = id;
+      b.style.background = game.tint;
+      b.appendChild(el('div', 'home-icon', id === 'letters' ? (state.lang === 'ru' ? 'АБ' : 'AB') : iconOf(game)));
+      b.appendChild(el('div', 'home-label', game[state.lang]));
+      makeTappable(b, () => { go(id); sayName(id, game); });
+      box.appendChild(b);
+    });
+    relayout();
+  };
+  const open = (w) => {
+    world = w;
+    state.world = w.id;
+    localStorage.setItem('tg-world', w.id);
+    showWorld();
+    sayName('world_' + w.id, w);
+    freezeInput(HOLDOVER_FREEZE);
+  };
+
+  WORLDS.forEach((w) => {
+    const t = el('button', 'world', iconOf(w));
+    t.dataset.world = w.id;
+    t.style.background = w.tint;
+    t.setAttribute('aria-label', w[state.lang]);
+    makeTappable(t, () => { if (w === world) sayName('world_' + w.id, w); else open(w); });
+    tabs.appendChild(t);
+  });
+
+  wrap.append(tabs, box);
+  $screen.appendChild(wrap);
+  onSwipe(wrap, (dir) => open(WORLDS[(WORLDS.indexOf(world) + dir + WORLDS.length) % WORLDS.length]));
+  relayout = () => sizeTiles(box, world.games.length, wrap.clientHeight - tabs.offsetHeight - 14);
+  showWorld();
 }
 
 function renderLetters() {
-  const g = grid('grid-letters');
   const ru = state.lang === 'ru';
   const list = ru ? DATA.lettersRu : DATA.lettersEn;
-  list.forEach((item, i) => {
+  pagedTiles('letters', list, (item, i) => {
     const ch = ru ? item[0] : item;
     const src = ru
       ? `assets/letters/ru/${pad2(i + 1)}_${item[1]}.wav`
@@ -397,13 +626,12 @@ function renderLetters() {
       big.style.color = `hsl(${hue} 70% 45%)`;
       showBig(big);
     });
-    g.appendChild(b);
-  });
+    return b;
+  }, 72);
 }
 
 function renderNumbers() {
-  const g = grid('grid-numbers');
-  DATA.numbers.forEach((w, i) => {
+  pagedTiles('numbers', DATA.numbers, (w, i) => {
     const n = i + 1;
     const accent = PALETTE[i % PALETTE.length];
     const b = el('button', 'tile number-tile');
@@ -419,53 +647,50 @@ function renderNumbers() {
       big.style.color = accent;
       showBig(big);
     });
-    g.appendChild(b);
-  });
+    return b;
+  }, 92);
 }
 
 function renderAnimals() {
-  const g = grid('grid-cards');
-  DATA.animals.forEach((a, i) => {
+  pagedTiles('cards', DATA.animals, (a) => {
     const b = el('button', 'tile card');
     b.dataset.animal = a.key;
     b.style.background = '#ffffff';
     b.appendChild(imgOrEmoji(`assets/animals/${a.key}.png`, a.emoji));
-    b.appendChild(el('div', 'caption', a[state.lang]));
+    b.appendChild(caption(a[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/animals/${a.key}.wav`, state.lang === 'ru' ? a.ruSay : a.enSay, state.lang);
       showBig(imgOrEmoji(pickVariant('animals', a.key), a.emoji), BIG_IMG_HOLD);
     });
     warmVariants('animals', a.key);
-    g.appendChild(b);
-  });
+    return b;
+  }, 132);
 }
 
 function renderFamily() {
-  const g = grid('grid-cards');
-  DATA.family.forEach((p, i) => {
+  pagedTiles('cards', DATA.family, (p) => {
     const b = el('button', 'tile card');
     b.dataset.person = p.key;
     b.style.background = '#ffffff';
     b.appendChild(imgOrEmoji(famUrl(`${p.key}.png`), p.emoji, 'cover'));
-    b.appendChild(el('div', 'caption', p.ru));
+    b.appendChild(caption(p.ru));
     makeTappable(b, () => {
       playVoice(famUrl(`${p.key}.wav`), p.ru, 'ru');
       showBig(imgOrEmoji(famUrl(`${p.key}.jpeg`), p.emoji, 'cover'), BIG_IMG_HOLD);
     });
     warm(famUrl(`${p.key}.jpeg`));
-    g.appendChild(b);
-  });
+    return b;
+  }, 132);
 }
 
 function renderColors() {
-  const g = grid('grid-cards');
-  DATA.colors.forEach((c) => {
+  pagedTiles('cards', DATA.colors, (c) => {
     const b = el('button', 'tile card color-card');
     b.dataset.color = c.key;
     const swatch = el('div', 'swatch' + (c.light ? ' swatch-light' : ''));
     swatch.style.background = c.hex;
     b.appendChild(swatch);
-    b.appendChild(el('div', 'caption', c[state.lang]));
+    b.appendChild(caption(c[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
       const big = el('div', 'big-swatch' + (c.light ? ' swatch-light' : ''));
@@ -474,8 +699,8 @@ function renderColors() {
       showBig(imgOrEmoji(pickVariant('colors', c.key), big), BIG_IMG_HOLD);
     });
     warmVariants('colors', c.key);
-    g.appendChild(b);
-  });
+    return b;
+  }, 132);
 }
 
 function shapeSVG(key, color) {
@@ -502,38 +727,36 @@ function shapeSVG(key, color) {
 }
 
 function renderShapes() {
-  const g = grid('grid-cards');
-  DATA.shapes.forEach((s) => {
+  pagedTiles('cards', DATA.shapes, (s) => {
     const b = el('button', 'tile card shape-card');
     b.dataset.shape = s.key;
     b.appendChild(el('div', 'shape-box', shapeSVG(s.key, s.color)));
-    b.appendChild(el('div', 'caption', s[state.lang]));
+    b.appendChild(caption(s[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/shapes/${state.lang}_${s.key}.wav`, s[state.lang], state.lang);
       // show a saved picture on click if there is one, otherwise the big shape
       showBig(imgOrEmoji(pickVariant('shapes', s.key), el('div', 'big-shape', shapeSVG(s.key, s.color))), BIG_IMG_HOLD);
     });
     warmVariants('shapes', s.key);
-    g.appendChild(b);
-  });
+    return b;
+  }, 132);
 }
 
 /* generic picture-vocabulary game: weather, fruits, toys, transport, food, emotions */
 function renderVocab(topic) {
-  const g = grid('grid-cards');
-  DATA.topics[topic].forEach((item) => {
+  pagedTiles('cards', DATA.topics[topic], (item) => {
     const b = el('button', 'tile card');
     b.dataset.item = item.key;
     b.style.background = '#ffffff';
     b.appendChild(imgOrEmoji(`assets/${topic}/${item.key}.png`, item.emoji));
-    b.appendChild(el('div', 'caption', item[state.lang]));
+    b.appendChild(caption(item[state.lang]));
     makeTappable(b, () => {
       playVoice(`assets/${topic}/${state.lang}_${item.key}.wav`, item[state.lang], state.lang);
       showBig(imgOrEmoji(pickVariant(topic, item.key), item.emoji), BIG_IMG_HOLD);
     });
     warmVariants(topic, item.key);
-    g.appendChild(b);
-  });
+    return b;
+  }, 132);
 }
 
 /* ---------- peekaboo: a door opens, family or an animal peeks out ---------- */
@@ -560,9 +783,9 @@ function nextPeek() {
 }
 
 function renderPeekaboo() {
-  const g = grid('grid-doors');
-  // 2×2 on a phone (bigger doors on a vertical screen), 3×2 on wider screens
+  // 4 doors on a phone (bigger on a vertical screen), 6 on wider screens
   const count = window.matchMedia('(min-width: 620px)').matches ? 6 : 4;
+  const g = tileScreen('doors', count, 4 / 3);
   for (let i = 0; i < count; i++) {
     const door = el('button', 'tile door');
     const hue = (i * 47 + 10) % 360;
@@ -595,8 +818,7 @@ function stopBubbles() {
 
 function bubbleSound() {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
+    audioCtx();
     const t = actx.currentTime;
     const o = actx.createOscillator();
     const g = actx.createGain();
@@ -612,7 +834,7 @@ function bubbleSound() {
 }
 
 function renderBubbles() {
-  const area = el('div', 'bubble-area');
+  const area = el('div', 'bubble-area fill');
   $screen.appendChild(area);
 
   const spawn = (initial) => {
@@ -622,8 +844,8 @@ function renderBubbles() {
     const hue = Math.floor(Math.random() * 360);
     const b = el('button', 'bubble');
     b.style.width = b.style.height = size.toFixed(0) + 'px';
-    b.style.left = (1 + Math.random() * 88).toFixed(1) + '%';
-    b.style.setProperty('--rise', (area.clientHeight + size + 40).toFixed(0) + 'px');
+    b.style.left = (Math.random() * Math.max(0, area.clientWidth - size)).toFixed(0) + 'px';
+    b.style.setProperty('--rise', (area.clientHeight + 160).toFixed(0) + 'px');
     b.style.animationDuration = (7 + Math.random() * 5).toFixed(1) + 's';
     if (initial) b.style.animationDelay = (-Math.random() * 5).toFixed(1) + 's';
     const inner = el('div', 'bubble-inner');
@@ -727,7 +949,7 @@ function paletteRow(selectedHex, onPick) {
 }
 
 function renderColoring() {
-  const wrap = el('div', 'coloring-wrap');
+  const wrap = el('div', 'coloring-wrap fill');
 
   wrap.appendChild(paletteRow(coloring.color, (c) => { coloring.color = c.hex; }));
 
@@ -774,6 +996,8 @@ const HAND_PATH = 'M108 332 L92 210 L76 158 Q70 134 88 131 Q106 132 102 150 L108
   + 'Q218 208 228 202 L258 182 Q272 174 278 188 Q283 200 270 210 L240 236 Q226 248 220 266 '
   + 'L212 310 Q210 332 196 332 Z';
 const drawTool = { type: 'marker', color: '#e53935', stamp: '⭐' };
+
+let handBefore = null; // the painted hand, carried over when the canvas is re-fitted
 
 function renderDrawing() {
   // On phones the canvas fills the screen height and the tools collapse into a
@@ -824,11 +1048,13 @@ function renderDrawing() {
   if (vertical) {
     cssW = stage.clientWidth - 8;
     const toolbar = wrap.querySelector('.draw-toolbar');
-    const free = window.innerHeight - stage.getBoundingClientRect().top - toolbar.offsetHeight - 20;
-    cssH = Math.max(320, free);
+    cssH = Math.max(260, screenRoom() - toolbar.offsetHeight - 8 - 8); // stage padding, gap
   } else {
     cssW = Math.min(stage.clientWidth - 24, 616);
-    cssH = Math.max(300, Math.min(Math.round(cssW * 1.1), window.innerHeight - 330));
+    cssH = window.innerHeight < 480 ? screenRoom() - 24 // phone held sideways: tools are at the sides
+      // stage padding 24, two gaps
+      : Math.max(200, Math.min(Math.round(cssW * 1.1),
+        screenRoom() - pal.offsetHeight - stampsRow.offsetHeight - 24 - 2 * parseFloat(getComputedStyle(wrap).rowGap)));
   }
   canvas.style.width = cssW + 'px';
   canvas.style.height = cssH + 'px';
@@ -859,6 +1085,10 @@ function renderDrawing() {
     ctx.restore();
   };
   outline();
+  if (handBefore) {
+    ctx.drawImage(handBefore.canvas, ...handBefore.box, ox, oy, 300 * s, 340 * s);
+    handBefore = null;
+  }
   makeTappable(reset, outline);
 
   const pos = (e) => {
@@ -866,6 +1096,14 @@ function renderDrawing() {
     return [e.clientX - r.left, e.clientY - r.top];
   };
   const strokes = new Map(); // pointerId -> last point, so several fingers can draw at once
+  let refitLater = false;
+  relayout = () => {
+    refitLater = strokes.size > 0; // never interrupt a stroke
+    if (refitLater) return;
+    handBefore = { canvas, box: [ox, oy, 300 * s, 340 * s].map((v) => v * dpr) };
+    $screen.innerHTML = '';
+    renderDrawing();
+  };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const [x, y] = pos(e);
@@ -915,7 +1153,10 @@ function renderDrawing() {
     ctx.restore();
     strokes.set(e.pointerId, [x, y]);
   });
-  const endStroke = (e) => strokes.delete(e.pointerId);
+  const endStroke = (e) => {
+    strokes.delete(e.pointerId);
+    if (refitLater) relayout();
+  };
   canvas.addEventListener('pointerup', endStroke);
   canvas.addEventListener('pointercancel', endStroke);
 }
@@ -995,7 +1236,7 @@ function speakItem(cat, item) {
 /* ---------- memory pairs: flip 6 cards, find the 3 pairs ---------- */
 
 function renderMemory() {
-  const g = grid('grid-memory');
+  const g = tileScreen('memory', 6);
   const pool = [];
   DATA.animals.forEach((a) => pool.push({ cat: 'animals', ...a }));
   ['fruits', 'toys', 'transport', 'food'].forEach((cat) =>
@@ -1033,9 +1274,9 @@ function renderMemory() {
         speakItem(a.it.cat, a.it);
         matched++;
         if (matched === 3) {
-          setTimeout(() => showBig(el('div', 'big-char', '🎉')), 500);
+          setTimeout(() => { if (g.isConnected) showBig(el('div', 'big-char', '🎉')); }, 500);
           setTimeout(() => {
-            if (state.screen === 'memory') { $screen.innerHTML = ''; renderMemory(); }
+            if (g.isConnected) { $screen.innerHTML = ''; renderMemory(); }
           }, 2400);
         }
       } else {
@@ -1054,7 +1295,7 @@ function renderMemory() {
 /* ---------- feed the animal: tap food, it flies into the mouth ---------- */
 
 function renderFeeding() {
-  const wrap = el('div', 'feed-wrap');
+  const wrap = el('div', 'feed-wrap fill');
   const eaters = DATA.animals;
   let eaterIdx = Math.floor(Math.random() * eaters.length);
   let meals = 0;
@@ -1095,6 +1336,7 @@ function renderFeeding() {
         });
         setTimeout(() => {
           fly.remove();
+          if (!wrap.isConnected) return; // already in another game
           animal.classList.remove('chomp'); void animal.offsetWidth; animal.classList.add('chomp');
           bubbleSound();
           speakItem(cat, f);
@@ -1126,7 +1368,7 @@ function renderFeeding() {
 let puzzleLevel = 0; // grows each solved round: 2 → 4 → 6 pieces
 
 function renderPuzzle() {
-  const wrap = el('div', 'puzzle-wrap');
+  const wrap = el('div', 'puzzle-wrap fill');
   $screen.appendChild(wrap);
 
   const pool = [];
@@ -1139,6 +1381,8 @@ function renderPuzzle() {
   }
   if (!pool.length) { wrap.appendChild(el('div', 'feed-caption', '🧩 …')); return; }
 
+  const solved = new Set(); // pieces already in place — kept when the board is re-fitted
+  let refitLater = false;
   let attempts = 0;
   const tryLoad = () => {
     const choice = pool[Math.floor(Math.random() * pool.length)];
@@ -1150,13 +1394,22 @@ function renderPuzzle() {
   tryLoad();
 
   function buildBoard(image, choice) {
-    if (state.screen !== 'puzzle') return;
+    if (!wrap.isConnected) return;
+    wrap.innerHTML = '';
+    relayout = () => {
+      refitLater = !!wrap.querySelector('.dragging'); // don't pull a piece out of the child's fingers
+      if (!refitLater && solved.size < cells.length) buildBoard(image, choice);
+    };
     const land = image.naturalWidth >= image.naturalHeight;
     const grids = [land ? [2, 1] : [1, 2], [2, 2], land ? [3, 2] : [2, 3]];
     const [cols, rows] = grids[Math.min(puzzleLevel, 2)];
 
-    const maxW = Math.min($screen.clientWidth - 24, 440);
-    const maxH = window.innerHeight * 0.52;
+    // board and pieces share the screen: side by side when it is wide and low
+    const gap = 14;
+    const sideways = wrap.clientHeight < wrap.clientWidth * 0.75;
+    wrap.classList.toggle('sideways', sideways);
+    const maxW = Math.min(sideways ? wrap.clientWidth * 0.56 : wrap.clientWidth, 560);
+    const maxH = sideways ? wrap.clientHeight : wrap.clientHeight * 0.56;
     const k = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight);
     const W = Math.round(image.naturalWidth * k);
     const H = Math.round(image.naturalHeight * k);
@@ -1170,6 +1423,13 @@ function renderPuzzle() {
     wrap.append(stage, tray);
 
     const pw = W / cols, ph = H / rows;
+    const trayW = sideways ? wrap.clientWidth - W - gap : wrap.clientWidth;
+    const trayH = sideways ? wrap.clientHeight : wrap.clientHeight - H - gap;
+    let small = 0; // how much a waiting piece is scaled down
+    for (let c = 1; c <= cols * rows; c++) {
+      const r = Math.ceil(cols * rows / c);
+      small = Math.max(small, Math.min((trayW - 10 * (c - 1)) / (c * pw), (trayH - 10 * (r - 1)) / (r * ph), 0.9));
+    }
     const cells = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
     const slots = cells.map(([c, r]) => {
@@ -1182,7 +1442,6 @@ function renderPuzzle() {
       return s;
     });
 
-    let placed = 0;
     cells.map((cell, i) => ({ cell, i })).sort(() => Math.random() - 0.5).forEach(({ cell, i }) => {
       const [c, r] = cell;
       const p = el('div', 'puzzle-piece');
@@ -1191,7 +1450,17 @@ function renderPuzzle() {
       p.style.backgroundImage = `url("${choice.src}")`;
       p.style.backgroundSize = `${W}px ${H}px`;
       p.style.backgroundPosition = `${-c * pw}px ${-r * ph}px`;
-      tray.appendChild(p);
+      if (solved.has(i)) {
+        p.classList.add('locked');
+        slots[i].appendChild(p);
+        return;
+      }
+      p.style.setProperty('--small', small);
+      const spot = el('div', 'puzzle-spot');
+      spot.style.width = Math.floor(pw * small) + 'px';
+      spot.style.height = Math.floor(ph * small) + 'px';
+      spot.appendChild(p);
+      tray.appendChild(spot);
 
       p.addEventListener('pointerdown', (e) => {
         if (p.classList.contains('locked')) return;
@@ -1222,7 +1491,8 @@ function renderPuzzle() {
             slots[i].appendChild(p);
             popSound();
             sparkle(ev.clientX, ev.clientY);
-            if (++placed === cells.length) {
+            solved.add(i);
+            if (solved.size === cells.length) {
               stage.classList.add('done');
               const item = findItem(choice.cat, choice.key);
               if (item) speakItem(choice.cat, item);
@@ -1232,7 +1502,7 @@ function renderPuzzle() {
               }
               puzzleLevel++;
               setTimeout(() => {
-                if (state.screen === 'puzzle') { $screen.innerHTML = ''; renderPuzzle(); }
+                if (wrap.isConnected) { $screen.innerHTML = ''; renderPuzzle(); }
               }, 2600);
             }
           } else {
@@ -1241,6 +1511,7 @@ function renderPuzzle() {
             p.style.top = '';
             p.style.zIndex = '';
           }
+          if (refitLater) relayout();
         };
         p.addEventListener('pointermove', move);
         p.addEventListener('pointerup', up);
@@ -1267,6 +1538,9 @@ const RENDERERS = {
   memory: renderMemory,
   puzzle: renderPuzzle,
   feeding: renderFeeding,
+  maker: renderMaker,
+  choir: renderChoir,
+  yum: renderYum,
 };
 for (const topic of Object.keys(DATA.topics)) RENDERERS[topic] = () => renderVocab(topic);
 
@@ -1290,28 +1564,78 @@ window.addEventListener('popstate', (e) => {
   render();
 });
 
+/* free height for a screen, below the top bar */
+function screenRoom() {
+  const cs = getComputedStyle($screen);
+  return window.innerHeight - document.getElementById('topbar').offsetHeight
+    - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+}
+function setRoom() { $screen.style.setProperty('--room', Math.max(160, Math.floor(screenRoom())) + 'px'); }
+
+/* rotation, browser bars, entering full screen */
+let refitTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => { setRoom(); if (relayout) relayout(); }, 120);
+});
+
 function render() {
   stopBubbles();
+  if (leaveScreen) leaveScreen();
+  leaveScreen = relayout = null;
   freezeInput(HOLDOVER_FREEZE); // children keep tapping where the old screen's things were
   $screen.innerHTML = '';
   const home = state.screen === 'home';
-  $homeBtn.style.visibility = home ? 'hidden' : 'visible';
+  // inside a game the only control is the way home; grown-up buttons are not there to be hit
+  document.body.classList.toggle('in-game', !home);
   $title.textContent = home ? T.appTitle[state.lang] : T.games[state.screen][state.lang];
-  $langBtn.textContent = state.lang === 'ru' ? '🇷🇺 РУ' : '🇬🇧 EN';
+  if (!home) document.body.style.setProperty('--sky', T.games[state.screen].tint);
+  window.scrollTo(0, 0);
+  setRoom();
   RENDERERS[state.screen]();
+  armIdle();
 }
+
+/* nothing touched for a while → one thing on the screen gently waves */
+const IDLE_MS = 8000;
+let idleTimer = null;
+function armIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const busy = document.hidden || !document.getElementById('bigOverlay').hidden || document.querySelector('.parent-overlay');
+    const things = $screen.querySelectorAll('.tile:not(.open):not(.matched), .feed-food:not(.eaten), .choir-m:not(.singing), .maker-pet, .yum-pet');
+    if (!busy && things.length) replay(things[Math.floor(Math.random() * things.length)], 'nudge');
+    armIdle();
+  }, IDLE_MS);
+}
+document.addEventListener('pointerdown', armIdle);
 
 makeTappable($homeBtn, () => {
   // unwind the history entry we pushed, so back-stack stays clean
   if (history.state && history.state.screen) history.back();
   else go('home');
 });
-makeTappable($langBtn, () => {
-  state.lang = state.lang === 'ru' ? 'en' : 'ru';
-  localStorage.setItem('tg-lang', state.lang);
+
+function setLang(lang) {
+  state.lang = lang;
+  localStorage.setItem('tg-lang', lang);
   stopAllSound();
   render();
-});
+}
+
+/* press and hold: a gesture toddlers don't do on purpose, for grown-up controls */
+function onHold(btn, ms, run, when) {
+  let t = null;
+  const cancel = () => { clearTimeout(t); btn.classList.remove('holding'); };
+  btn.style.setProperty('--hold', ms + 'ms');
+  btn.addEventListener('pointerdown', () => {
+    if (when && !when()) return;
+    cancel();
+    btn.classList.add('holding');
+    t = setTimeout(() => { cancel(); run(); }, ms);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, cancel));
+}
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -1354,7 +1678,9 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/* ---------- parent panel (long-press the title 2.5 s) ---------- */
+/* ---------- parent panel (hold ⚙️, or hold the title anywhere) ---------- */
+
+const APP_VERSION = (((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/v=(\d+)/) || [])[1] || '';
 
 function allAssetUrls() {
   const urls = [];
@@ -1368,6 +1694,12 @@ function allAssetUrls() {
       `assets/${topic}/en_${it.key}.wav`, `assets/${topic}/ru_${it.key}.wav`, `assets/${topic}/${it.key}.png`));
   }
   DATA.animals.forEach((a) => urls.push(`assets/animals/${a.key}.wav`, `assets/animals/${a.key}.png`));
+  ['ru', 'en'].forEach((l) => {
+    Object.keys(T.games).forEach((id) => urls.push(`assets/ui/${l}_${id}.wav`));
+    WORLDS.forEach((w) => urls.push(`assets/ui/${l}_world_${w.id}.wav`));
+    CANDY_COLORS.forEach((c) => urls.push(`assets/monsters/${l}_want_${c}.wav`));
+    urls.push(`assets/monsters/${l}_yum.wav`);
+  });
   DATA.family.forEach((p) => urls.push(`assets/family/${p.key}.wav`, `assets/family/${p.key}.png`, `assets/family/${p.key}.jpeg`));
   if (MANIFEST) {
     for (const [cat, items] of Object.entries(MANIFEST)) {
@@ -1383,43 +1715,89 @@ async function downloadAll(onProgress) {
   const queue = allAssetUrls();
   const total = queue.length;
   let done = 0, failed = 0, bytes = 0;
+  let lost = 0; // broke off on the way (unlike files this server simply doesn't have)
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (queue.length) {
       const u = queue.shift();
       try {
         const r = await fetch(u);
-        if (r.ok) bytes += (await r.blob()).size; else failed++;
-      } catch (e) { failed++; }
+        if (r.ok) {
+          const size = (await r.blob()).size;
+          bytes += size;
+        } else {
+          failed++;
+          if (r.status !== 404) lost++;
+        }
+      } catch (e) { failed++; lost++; }
       done++;
       onProgress(done, total, failed, bytes);
     }
   }));
-  if (failed < total / 4) localStorage.setItem('tg-offline-date', new Date().toISOString().slice(0, 10));
-  return { total, failed, bytes };
+  const complete = !lost && failed < total / 4;
+  if (complete) {
+    localStorage.setItem('tg-offline-date', new Date().toISOString().slice(0, 10));
+    localStorage.setItem('tg-offline-v', APP_VERSION);
+  }
+  return { total, failed, bytes, complete };
 }
 
 function openParentPanel() {
   if (document.querySelector('.parent-overlay')) return;
-  const appV = ((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/v=(\d+)/);
   const ov = el('div', 'parent-overlay');
+  // the finger that held ⚙️ is still down: its release must not click anything here
+  // (keyboard and screen-reader clicks have detail 0 and are let through)
+  let fresh = false;
+  ov.addEventListener('pointerdown', () => { fresh = true; }, true);
+  ov.addEventListener('click', (e) => { if (!fresh && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);
   const card = el('div', 'parent-card');
   card.appendChild(el('h2', '', state.lang === 'ru' ? 'Для родителей' : 'Parents'));
+
+  const langRow = el('div', 'parent-lang');
+  [['ru', '🇷🇺 Русский'], ['en', '🇬🇧 English']].forEach(([lang, label]) => {
+    const b = el('button', 'parent-btn parent-btn-light' + (state.lang === lang ? ' selected' : ''), label);
+    b.addEventListener('click', () => { ov.remove(); if (state.lang !== lang) setLang(lang); });
+    langRow.appendChild(b);
+  });
 
   const dlBtn = el('button', 'parent-btn', state.lang === 'ru' ? '✈️ Скачать всё для полёта' : '✈️ Download all for offline');
   const status = el('div', 'parent-status');
   const ready = localStorage.getItem('tg-offline-date');
-  status.textContent = ready
-    ? (state.lang === 'ru' ? `✅ Скачано для офлайна: ${ready}` : `✅ Offline-ready: ${ready}`)
-    : (state.lang === 'ru' ? 'Ещё не скачано для офлайна' : 'Not downloaded yet');
+  // an update clears the offline cache (see sw.js), so an older download no longer counts
+  const outdated = ready && localStorage.getItem('tg-offline-v') !== APP_VERSION;
+  status.textContent = outdated
+    ? (state.lang === 'ru' ? '⚠️ Игра обновилась — скачайте ещё раз перед полётом' : '⚠️ The game was updated — download again before the flight')
+    : ready
+      ? (state.lang === 'ru' ? `✅ Скачано для офлайна: ${ready}` : `✅ Offline-ready: ${ready}`)
+      : (state.lang === 'ru' ? 'Ещё не скачано для офлайна' : 'Not downloaded yet');
   let busy = false;
   dlBtn.addEventListener('click', async () => {
     if (busy) return;
+    if (!('serviceWorker' in navigator)) { // plain http: the browser keeps nothing for offline
+      status.textContent = state.lang === 'ru'
+        ? '⚠️ По этому адресу офлайн не работает. Откройте игру по ссылке https://'
+        : '⚠️ Offline play does not work at this address. Open the game by its https:// link';
+      return;
+    }
     busy = true;
     dlBtn.disabled = true;
+    // downloads are only kept when they go through the service worker; on a
+    // first visit it takes over the page a moment after the game has opened
+    status.textContent = '⬇️ …';
+    for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    if (!navigator.serviceWorker.controller) {
+      status.textContent = state.lang === 'ru' ? '⚠️ Закройте игру, откройте снова и повторите' : '⚠️ Close the game, open it again and retry';
+      dlBtn.disabled = false;
+      busy = false;
+      return;
+    }
     const res = await downloadAll((d, t, f, b) => {
       status.textContent = `⬇️ ${d}/${t} · ${(b / 1048576).toFixed(1)} MB` + (f ? ` · ${f}✗` : '');
     });
-    status.textContent = (state.lang === 'ru' ? '✅ Готово к полёту: ' : '✅ Ready for offline: ')
+    if (!res.complete) {
+      status.textContent = state.lang === 'ru' ? '⚠️ Скачалось не всё — нажмите ещё раз' : '⚠️ Not everything was downloaded — press again';
+    } else status.textContent = (state.lang === 'ru' ? '✅ Готово к полёту: ' : '✅ Ready for offline: ')
       + `${res.total - res.failed}/${res.total} · ${(res.bytes / 1048576).toFixed(1)} MB`
       + (res.failed ? (state.lang === 'ru' ? ` (${res.failed} нет на этом сервере)` : ` (${res.failed} not on this server)`) : '');
     dlBtn.disabled = false;
@@ -1457,22 +1835,26 @@ function openParentPanel() {
     ? '🔒 Чтобы малыш не вышел из игры: Android — «Закрепление экрана», iOS — Guided Access (тройное нажатие боковой кнопки).'
     : '🔒 To keep your toddler inside the game: Android — Screen Pinning, iOS — Guided Access (triple-click side button).');
 
-  const ver = el('div', 'parent-status', 'Игралочка · ' + (appV ? 'v' + appV[1] : ''));
+  const ver = el('div', 'parent-status', 'Игралочка · ' + (APP_VERSION ? 'v' + APP_VERSION : ''));
   const close = el('button', 'parent-close', '✕');
   close.addEventListener('click', () => ov.remove());
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 
-  card.append(dlBtn, status, famBtn, famStatus, updBtn, kioskTip, ver, close);
+  card.append(langRow, dlBtn, status, famBtn, famStatus, updBtn, kioskTip, ver, close);
   ov.appendChild(card);
   document.body.appendChild(ov);
 }
 
-(function initParentGate() {
-  let t = null;
-  $title.addEventListener('pointerdown', () => { t = setTimeout(openParentPanel, 2500); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
-    $title.addEventListener(ev, () => clearTimeout(t)));
-})();
+onHold($title, 2500, openParentPanel);
+onHold($gearBtn, 1000, openParentPanel);
+makeTappable($gearBtn, () => {
+  if (document.querySelector('.parent-overlay')) return false; // this is the release after a hold
+  // a short tap is most likely the child; tell a grown-up what to do instead
+  document.querySelectorAll('.gear-hint').forEach((n) => n.remove());
+  const tip = el('div', 'gear-hint', state.lang === 'ru' ? 'Подержите ⚙️ секунду' : 'Hold ⚙️ for a second');
+  document.body.appendChild(tip);
+  tip.addEventListener('animationend', () => tip.remove());
+});
 
 /* family pack (if previously imported) — object URLs ready before first taps */
 loadFamilyPack();
@@ -1482,7 +1864,10 @@ loadFamilyPack();
 fetch('assets/manifest.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null)
-  .then((m) => { MANIFEST = m || {}; });
+  .then((m) => {
+    MANIFEST = m || {};
+    if (m && state.screen === 'puzzle') render(); // it was waiting for the list
+  });
 
 /* offline support */
 if ('serviceWorker' in navigator) {
@@ -1505,7 +1890,11 @@ const inFullscreen = () => !!(document.fullscreenElement || document.webkitFulls
 function enterFullscreen() {
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (req && !inFullscreen()) { try { req.call(el); } catch (e) { /* ignore */ } }
+  if (!req || inFullscreen()) return;
+  try {
+    const asked = req.call(el);
+    if (asked && asked.catch) asked.catch(() => { /* refused by the browser — play on */ });
+  } catch (e) { /* ignore */ }
 }
 
 (function initFsButton() {
@@ -1517,24 +1906,24 @@ function enterFullscreen() {
   ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, sync));
   // Enter: a normal (toddler-proofed) tap. Exit: HOLD 1.2s — a barrier gesture
   // toddlers can't perform, so the child can't accidentally leave fullscreen.
-  makeTappable(b, () => { if (!inFullscreen()) enterFullscreen(); });
-  let fsHold = null;
-  b.addEventListener('pointerdown', () => {
-    if (!inFullscreen()) return;
-    clearTimeout(fsHold);
-    fsHold = setTimeout(() => {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      if (exit) { try { exit.call(document); } catch (e) { /* ignore */ } }
-    }, 1200);
+  let left = false; // this press has just left full screen: its release must not re-enter
+  b.addEventListener('pointerdown', () => { left = false; });
+  makeTappable(b, () => {
+    if (left || inFullscreen()) return false;
+    enterFullscreen();
   });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
-    b.addEventListener(ev, () => clearTimeout(fsHold)));
+  onHold(b, 1200, () => {
+    left = true;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) { try { exit.call(document); } catch (e) { /* ignore */ } }
+  }, inFullscreen);
   sync();
 })();
 
 (function () {
   if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
-  document.addEventListener('pointerdown', () => {
+  // on release: browsers don't count a touch as a user action until the finger lifts
+  document.addEventListener('pointerup', () => {
     if (!isStandalone() && !inFullscreen()) enterFullscreen();
   }, { once: true });
 })();

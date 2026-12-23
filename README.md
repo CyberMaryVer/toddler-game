@@ -1,8 +1,8 @@
 # Игралочка · Playtime
 
-A toddler game with 6 mini-games. No installs, no internet, no dependencies —
-one tap on anything makes it react with sound and animation. There are no
-wrong answers anywhere.
+A toddler game (about 2–3 years) with 22 mini-games. No installs, no internet,
+no dependencies — one tap on anything makes it react with sound and animation.
+There are no wrong answers anywhere.
 
 ## Run it
 
@@ -12,6 +12,17 @@ wrong answers anywhere.
 
 Tip for tablets: use Add to Home Screen / Guided Access so little fingers
 can't leave the game.
+
+## How it is laid out for a 2–3-year-old
+
+- The menu is five picture tabs: monsters, play, draw, words, learn. Tabs and
+  games say their name out loud when tapped.
+- Nothing scrolls. Tiles are sized to the screen; long lists turn like pages
+  (big yellow arrows or a swipe, and they wrap around).
+- Inside a game the only button is a big 🏠. Grown-up controls live in the menu:
+  **hold ⚙️ for a second** for language, offline download, family pack and
+  updates. ⛶ enters full screen (hold it to leave).
+- If nothing is touched for 8 seconds, one thing on the screen waves.
 
 ## The games
 
@@ -24,17 +35,23 @@ can't leave the game.
 | 🎨 Цвета / Colors | color splash + name spoken | EN/RU (toggle) |
 | ⭐ Фигуры / Shapes | shape pops up big + name spoken | EN/RU (toggle) |
 | ⛅ Погода, 🍎 Фрукты, 🧸 Игрушки, 🚗 Транспорт, 🥣 Еда, 😊 Эмоции | picture card — the word is spoken, picture pops up big | EN/RU (toggle) |
+| 👾 Мой монстрик / My monster | poke the horns, eyes, mouth or tummy (or the buttons) — the monster changes; it is remembered and sings in the choir | no words needed |
+| 🎵 Песенки / Sing! | six monsters are six notes: hold to sing, several fingers at once; 🎵 plays a tune | no words needed |
+| 🍬 Ням-ням / Yum-yum | the monster asks for a candy of its own colour; any other candy just says its colour | EN/RU |
 | 🚪 Ку-ку! / Peekaboo | tap a door — someone from the family or an animal peeks out and greets | RU voices / animal sounds |
 | 🫧 Пузырики / Bubbles | endless bubbles float up — pop them! | no words needed |
 | 🖍️ Раскраска / Coloring | pick a color, tap parts of the picture to fill them in | color names EN/RU |
 | ✏️ Рисовалка / Drawing | thick felt-tip drawing over a hand outline, plus emoji stamps | color names EN/RU |
+| 🃏 Найди пару / Memory | find the pairs | EN/RU |
+| 🧩 Пазл / Puzzle | drag the pieces into place, 2 → 4 → 6 pieces | EN/RU |
+| 🍽️ Покорми! / Feed me! | give the animal something to eat | EN/RU |
 
 Peekaboo, Bubbles and Coloring need **no new assets** — they reuse the family
 photos/voices, animal photos/sounds and color voices. Great for flights: they
 work fine with the sound off, too.
 
-The 🇷🇺/🇬🇧 button (top right) switches language everywhere at once; the choice
-is remembered. The 🏠 button returns to the menu.
+The language is switched in the parent panel (hold ⚙️ in the menu) and is
+remembered.
 
 ## Assets: placeholders → real files
 
@@ -61,6 +78,8 @@ automatically, one file at a time is fine.
 | `assets/colors/` | `en_<color>.wav`, `ru_<color>.wav` | 20 |
 | `assets/shapes/` | `en_<shape>.wav`, `ru_<shape>.wav` | 16 |
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
+| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 54 |
+| `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says | 14 |
 
 ### Family — your recordings
 
@@ -87,6 +106,8 @@ your real assets are safe.
 
 - `index.html` — open this to play
 - `data.js` — all words, names, colors, animals (edit here to add/change content)
-- `app.js` — game logic
+- `monsters.js` — monster drawings (SVG) and the three monster games
+- `app.js` — everything else: layout, menu, the other games
 - `styles.css` — looks
 - `tools/generate_placeholders.py` — placeholder/description generator
+- `tools/generate_voices.py` — records missing voices with the macOS `say` command

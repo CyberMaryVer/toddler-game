@@ -3,11 +3,17 @@
    - HTML is network-first (so updates show when online, cached copy offline).
    - Everything else (js, css, wav, images) is cache-first and cached on first
      use, so anything the child has opened once works offline afterwards.
-   Bump CACHE when you want to drop old caches (kept in sync with index.html ?v). */
-const CACHE = 'igralochka-18';
+   On every release set V to the same number as ?v= in index.html: it drops the
+   old cache and precaches the new code, so even a first visit works offline. */
+const V = '19';
+const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',
   './index.html',
+  './styles.css?v=' + V,
+  './data.js?v=' + V,
+  './monsters.js?v=' + V,
+  './app.js?v=' + V,
   './manifest.webmanifest',
   './assets/manifest.json',
   './icon-192.png',

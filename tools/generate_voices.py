@@ -15,6 +15,7 @@ Run:  python3 tools/generate_voices.py
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -26,6 +27,7 @@ RATE = 150  # a touch slower than default, clearer for little ears
 PLACEHOLDER_MAX = 10_000  # bytes; our silent placeholders are ~4.5 KB
 
 A = G.ASSETS
+MONSTER_PITCH = 1.25  # monster lines are played this much faster = higher, cartoonish
 jobs = []  # (text, voice, path)
 
 for ch in G.EN_LETTERS:
@@ -45,6 +47,12 @@ for topic, items in G.TOPICS.items():
     for key, en, ru, emoji, subject in items:
         jobs.append((en, EN_VOICE, A / topic / f"en_{key}.wav"))
         jobs.append((ru, RU_VOICE, A / topic / f"ru_{key}.wav"))
+for key, en, ru in G.UI_NAMES:
+    jobs.append((en, EN_VOICE, A / "ui" / f"en_{key}.wav"))
+    jobs.append((ru, RU_VOICE, A / "ui" / f"ru_{key}.wav"))
+for key, en, ru in G.MONSTER_LINES:
+    jobs.append((en, EN_VOICE, A / "monsters" / f"en_{key}.wav"))
+    jobs.append((ru, RU_VOICE, A / "monsters" / f"ru_{key}.wav"))
 # animals/<key>.wav (real sounds) and family/ (private recordings): intentionally not touched
 
 made = kept = failed = 0
@@ -60,6 +68,12 @@ for text, voice, out in jobs:
         subprocess.run(["afconvert", str(tmp), str(out), "-d", "LEI16@22050", "-c", "1", "-f", "WAVE"],
                        check=True, capture_output=True)
         tmp.unlink(missing_ok=True)
+        if out.parent.name == "monsters":
+            with wave.open(str(out), "rb") as w:
+                params, frames = w.getparams(), w.readframes(w.getnframes())
+            with wave.open(str(out), "wb") as w:
+                w.setparams(params._replace(framerate=round(params.framerate * MONSTER_PITCH)))
+                w.writeframes(frames)
         made += 1
     except subprocess.CalledProcessError as e:
         failed += 1

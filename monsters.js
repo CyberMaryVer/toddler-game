@@ -1,0 +1,439 @@
+/* Monster art (inline SVG, no image files) and the three monster mini-games:
+   maker — build your own monster, choir — each monster sings its own note,
+   yum — feed the monster the candy of its colour.
+
+   Monsters are round, smiling and never appear suddenly: fear of monsters
+   typically starts at 2-3 years.
+   Loaded before app.js; everything here runs later and uses app.js helpers. */
+'use strict';
+
+/* ---------- monster art ---------- */
+
+const INK = '#2b2440';
+const MONSTER_COLORS = ['#8e6bff', '#43c06b', '#ff7eb6', '#2f9bff', '#ff9f2e', '#19c2b2', '#f25c54', '#f7c325'];
+
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  return `rgb(${ch.join(',')})`;
+}
+
+const MONSTER_BODIES = [
+  // round
+  'M100 40 C150 40 178 78 178 125 C178 172 146 200 100 200 C54 200 22 172 22 125 C22 78 50 40 100 40 Z',
+  // fluffy: bumps around an ellipse
+  (() => {
+    const n = 14;
+    const pt = (i) => {
+      const a = (i / n) * Math.PI * 2;
+      return `${(100 + 68 * Math.cos(a)).toFixed(1)} ${(120 + 68 * Math.sin(a)).toFixed(1)}`;
+    };
+    let d = `M${pt(0)}`;
+    for (let i = 1; i <= n; i++) d += ` A17 17 0 0 1 ${pt(i)}`;
+    return d + ' Z';
+  })(),
+  // boxy
+  'M54 42 H146 Q176 42 176 72 V170 Q176 200 146 200 H54 Q24 200 24 170 V72 Q24 42 54 42 Z',
+  // pear
+  'M100 36 C132 36 146 62 150 92 C156 118 184 132 184 164 C184 192 152 200 100 200 C48 200 16 192 16 164 C16 132 44 118 50 92 C54 62 68 36 100 36 Z',
+  // tall
+  'M100 30 C142 30 160 58 162 98 L166 168 C166 190 144 200 100 200 C56 200 34 190 34 168 L38 98 C40 58 58 30 100 30 Z',
+];
+
+const monsterEye = (x, y, r) => `<g class="m-eye">
+  <circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="4"/>
+  <circle cx="${x}" cy="${y + r * 0.12}" r="${r * 0.55}" fill="${INK}"/>
+  <circle cx="${x + r * 0.2}" cy="${y - r * 0.12}" r="${r * 0.2}" fill="#fff"/></g>`;
+
+const MONSTER_EYES = [
+  () => monsterEye(73, 96, 22) + monsterEye(127, 96, 22),
+  () => monsterEye(100, 92, 31),
+  () => monsterEye(60, 100, 16) + monsterEye(140, 100, 16) + monsterEye(100, 82, 20),
+  () => monsterEye(70, 90, 28) + monsterEye(130, 100, 17),
+];
+
+const SMILE = `<path d="M68 142 Q100 174 132 142" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`;
+const MONSTER_MOUTHS = [
+  `${SMILE}<path d="M84 154 h14 v10 q-7 6 -14 0 z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  `<path d="M64 138 H136 Q134 182 100 182 Q66 182 64 138 Z" fill="#7a1f3d" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+   <path d="M76 170 Q100 152 124 170 Q113 180 100 180 Q87 180 76 170 Z" fill="#ff7d9c"/>
+   <path d="M76 141 h15 v9 q-7 6 -15 0 z M109 141 h15 v9 q-7 6 -15 0 z" fill="#fff"/>`,
+  `<path d="M92 156 h26 v12 q-13 16 -26 0 z" fill="#ff7d9c" stroke="${INK}" stroke-width="4"/>${SMILE}`,
+  `<ellipse cx="100" cy="152" rx="17" ry="14" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/>`,
+];
+const MONSTER_SING = `<ellipse cx="100" cy="156" rx="27" ry="27" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/>
+  <ellipse cx="100" cy="171" rx="16" ry="9" fill="#ff7d9c"/>`;
+
+const MONSTER_TOPS = [
+  (c, dark) => `<path d="M62 64 Q36 42 44 8 Q66 20 88 52 Z M138 64 Q164 42 156 8 Q134 20 112 52 Z" fill="#fff0c2" stroke="${dark}" stroke-width="5" stroke-linejoin="round"/>`,
+  (c, dark) => `<path d="M78 56 Q72 22 54 10 M122 56 Q128 22 146 10" fill="none" stroke="${dark}" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="52" cy="4" r="13" fill="#ffd93d" stroke="${dark}" stroke-width="5"/><circle cx="148" cy="4" r="13" fill="#ffd93d" stroke="${dark}" stroke-width="5"/>`,
+  (c, dark) => `<g stroke="${dark}" stroke-width="5"><circle cx="48" cy="48" r="26" fill="${c}"/><circle cx="152" cy="48" r="26" fill="${c}"/></g>
+    <circle cx="46" cy="45" r="12" fill="#ffc2dc"/><circle cx="154" cy="45" r="12" fill="#ffc2dc"/>`,
+  (c, dark) => `<path d="M78 52 Q58 28 44 24 Q66 12 84 28 Q84 4 100 -10 Q112 4 112 26 Q132 8 154 18 Q138 26 124 52 Z" fill="${dark}"/>`,
+  (c, dark) => `<path d="M100 -10 L66 48 H134 Z" fill="#ff5fa2" stroke="${dark}" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="94" cy="24" r="6" fill="#fff"/><circle cx="110" cy="36" r="6" fill="#fff"/><circle cx="100" cy="-10" r="11" fill="#ffd93d" stroke="${dark}" stroke-width="5"/>`,
+];
+
+/* m = {color: hex, body, eyes, mouth, top} — the last four are indexes above */
+function monsterSVG(m) {
+  const dark = shade(m.color, 0.66);
+  return `<svg class="monster" viewBox="-6 -26 212 246" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <ellipse cx="66" cy="203" rx="25" ry="12" fill="${dark}"/><ellipse cx="134" cy="203" rx="25" ry="12" fill="${dark}"/>
+    <path d="M50 128 Q10 130 8 166 M150 128 Q190 130 192 166" fill="none" stroke="${dark}" stroke-width="17" stroke-linecap="round"/>
+    ${MONSTER_TOPS[m.top](m.color, dark)}
+    <path d="${MONSTER_BODIES[m.body]}" fill="${m.color}" stroke="${dark}" stroke-width="6" stroke-linejoin="round"/>
+    <g fill="${dark}" opacity=".4"><circle cx="54" cy="174" r="8"/><circle cx="146" cy="170" r="9"/><circle cx="130" cy="186" r="5"/></g>
+    <g fill="#ff4f7b" opacity=".35"><circle cx="52" cy="130" r="10"/><circle cx="148" cy="130" r="10"/></g>
+    ${MONSTER_EYES[m.eyes]()}
+    <g class="m-mouth">${MONSTER_MOUTHS[m.mouth]}</g>
+    <g class="m-sing">${MONSTER_SING}</g>
+  </svg>`;
+}
+
+/* ---------- the child's own monster (kept between visits) ---------- */
+
+const MONSTER_PARTS = {
+  top: MONSTER_TOPS.length,
+  eyes: MONSTER_EYES.length,
+  mouth: MONSTER_MOUTHS.length,
+  color: MONSTER_COLORS.length,
+  body: MONSTER_BODIES.length,
+};
+let monsterParts = null;
+
+function myParts() {
+  if (monsterParts) return monsterParts;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('tg-monster')) || {}; } catch (e) { /* corrupt → default */ }
+  monsterParts = {};
+  for (const [part, count] of Object.entries(MONSTER_PARTS)) {
+    monsterParts[part] = Number.isInteger(saved[part]) && saved[part] >= 0 && saved[part] < count ? saved[part] : 0;
+  }
+  return monsterParts;
+}
+
+function myMonster(change) {
+  const p = { ...myParts(), ...change };
+  return { ...p, color: MONSTER_COLORS[p.color] };
+}
+
+const CHOIR_MONSTER = { color: '#43c06b', body: 1, eyes: 0, mouth: 1, top: 1 };
+const YUM_MONSTER = { color: '#ff7eb6', body: 3, eyes: 1, mouth: 1, top: 2 };
+
+/* ---------- monster voice (synthesised, works offline) ---------- */
+
+let monsterBus = null;
+const VOWELS = { a: [800, 1200], o: [450, 850], e: [430, 1950], u: [330, 760], i: [300, 2200] };
+
+/* a sung vowel: buzzy source through two formant filters; returns {stop} */
+function singNote(freq, vowel) {
+  const silent = { stop() {} };
+  const ctx = audioCtx();
+  if (!ctx) return silent;
+  try {
+    if (!monsterBus) { // compressor: a whole hand on the choir must not clip
+      monsterBus = ctx.createDynamicsCompressor();
+      monsterBus.connect(ctx.destination);
+    }
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq * 0.94, t);
+    osc.frequency.exponentialRampToValueAtTime(freq, t + 0.07);
+
+    const vibrato = ctx.createOscillator();
+    const depth = ctx.createGain();
+    vibrato.frequency.value = 5.5;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(freq * 0.012, t + 0.4);
+    vibrato.connect(depth).connect(osc.frequency);
+
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.5, t + 0.05);
+    VOWELS[vowel].forEach((f, i) => {
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = f;
+      band.Q.value = 6;
+      const level = ctx.createGain();
+      level.gain.value = i ? 0.6 : 1;
+      osc.connect(band).connect(level).connect(out);
+    });
+    out.connect(monsterBus);
+    osc.start(t);
+    vibrato.start(t);
+
+    let stopped = false;
+    return {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        const e = ctx.currentTime;
+        out.gain.cancelScheduledValues(e);
+        out.gain.setTargetAtTime(0.0001, e, 0.05);
+        osc.stop(e + 0.35);
+        vibrato.stop(e + 0.35);
+        osc.onended = () => out.disconnect();
+      },
+    };
+  } catch (e) { return silent; }
+}
+
+/* short happy "ooh-wee" when something changes */
+function monsterGiggle() {
+  const base = 300 + Math.random() * 160;
+  [0, 110, 220].forEach((delay, i) => setTimeout(() => {
+    const v = singNote(base * (1 + i * 0.2), i === 1 ? 'i' : 'a');
+    setTimeout(v.stop, 90);
+  }, delay));
+}
+
+/* ---------- game 1: build your own monster ---------- */
+
+function renderMaker() {
+  const wrap = el('div', 'maker fill');
+  const stage = el('div', 'maker-stage');
+  const pet = el('div', 'maker-pet');
+  stage.appendChild(pet);
+  const bar = el('div', 'maker-bar');
+
+  const next = (part) => (myParts()[part] + 1) % MONSTER_PARTS[part];
+  // each button shows the NEXT variant: what you see is what you get
+  const CROPS = { top: '26 -28 148 92', eyes: '30 54 140 84', mouth: '52 126 96 66' };
+  const buttons = {};
+  const drawButton = (part) => {
+    const v = next(part);
+    if (part === 'color') {
+      buttons.color.innerHTML = `<span class="maker-paint" style="background:${MONSTER_COLORS[v]}"></span>`;
+      return;
+    }
+    const c = myMonster().color;
+    const art = part === 'top' ? MONSTER_TOPS[v](c, shade(c, 0.66)) : part === 'eyes' ? MONSTER_EYES[v]() : MONSTER_MOUTHS[v];
+    buttons[part].innerHTML = `<svg viewBox="${CROPS[part]}" aria-hidden="true">${art}</svg>`;
+  };
+  const draw = () => {
+    pet.innerHTML = monsterSVG(myMonster());
+    Object.keys(buttons).forEach(drawButton);
+  };
+  const change = (part) => {
+    myParts()[part] = next(part);
+    localStorage.setItem('tg-monster', JSON.stringify(myParts()));
+    draw();
+    replay(pet, 'm-hop');
+    monsterGiggle();
+  };
+
+  ['top', 'eyes', 'mouth', 'color'].forEach((part) => {
+    const b = buttons[part] = el('button', 'maker-btn');
+    b.setAttribute('aria-label', part);
+    makeTappable(b, () => change(part));
+    bar.appendChild(b);
+  });
+  // poking the monster itself changes whatever is under the finger
+  const zones = el('div', 'maker-zones');
+  ['top', 'eyes', 'mouth', 'body'].forEach((part) => {
+    const z = el('button', `maker-zone zone-${part}`);
+    z.setAttribute('aria-label', part);
+    makeTappable(z, () => change(part));
+    zones.appendChild(z);
+  });
+  stage.appendChild(zones);
+
+  draw();
+  wrap.append(stage, bar);
+  $screen.appendChild(wrap);
+}
+
+/* ---------- game 2: the monster choir ---------- */
+
+const CHOIR_NOTES = 'CDEFGA';
+const CHOIR_FREQ = [261.63, 293.66, 329.63, 349.23, 392, 440];
+const CHOIR_VOWELS = ['o', 'a', 'u', 'e', 'a', 'i'];
+const CHOIR = [
+  null, // the child's own monster sings first
+  { color: '#ff9f2e', body: 4, eyes: 1, mouth: 0, top: 0 },
+  { color: '#43c06b', body: 1, eyes: 0, mouth: 1, top: 1 },
+  { color: '#ff7eb6', body: 3, eyes: 2, mouth: 2, top: 2 },
+  { color: '#2f9bff', body: 2, eyes: 0, mouth: 3, top: 3 },
+  { color: '#f7c325', body: 0, eyes: 3, mouth: 0, top: 4 },
+];
+/* public-domain tunes that fit six notes; "-" = long note */
+const CHOIR_SONGS = [
+  'C C G G A A G- F F E E D D C- G G F F E E D- G G F F E E D- C C G G A A G- F F E E D D C-', // Twinkle, Twinkle
+  'E D C D E E E- D D D- E G G- E D C D E E E E D D E D C-',                                  // Mary Had a Little Lamb
+  'E E F G G F E D C C D E E D D- E E F G G F E D C C D E D C C-',                            // Ode to Joy
+];
+let choirSong = 0;
+
+function renderChoir() {
+  const wrap = el('div', 'choir fill');
+  const stage = el('div', 'tiles');
+  const songBtn = el('button', 'choir-song', '🎵');
+  songBtn.setAttribute('aria-label', 'Play a song');
+
+  const singing = CHOIR.map(() => null); // the voice each monster is singing with right now
+  const singers = CHOIR.map((m) => {
+    const s = el('div', 'choir-m', monsterSVG(m || myMonster()));
+    stage.appendChild(s);
+    return s;
+  });
+
+  const start = (i) => {
+    if (singing[i]) singing[i].stop();
+    const voice = singNote(CHOIR_FREQ[i], CHOIR_VOWELS[i]);
+    singing[i] = voice;
+    singers[i].classList.add('singing');
+    const note = el('span', 'choir-note', Math.random() < 0.5 ? '♪' : '♫');
+    note.style.setProperty('--tilt', (Math.random() * 60 - 30).toFixed(0) + 'px');
+    singers[i].appendChild(note);
+    note.addEventListener('animationend', () => note.remove());
+    return voice;
+  };
+  // a newer note on the same monster must not be cut by the older one's ending
+  const stop = (i, voice) => {
+    voice.stop();
+    if (singing[i] !== voice) return;
+    singing[i] = null;
+    singers[i].classList.remove('singing');
+  };
+
+  /* like piano keys: sounds on touch-down, sings while held, any number of
+     fingers — so no tap cooldown here */
+  singers.forEach((s, i) => {
+    s.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const voice = start(i);
+      const since = Date.now();
+      const longest = setTimeout(() => stop(i, voice), 3000);
+      const release = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        ['pointerup', 'pointercancel'].forEach((n) => document.removeEventListener(n, release));
+        clearTimeout(longest);
+        setTimeout(() => stop(i, voice), Math.max(0, 420 - (Date.now() - since)));
+      };
+      ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, release));
+    });
+  });
+
+  let songTimer = null;
+  const stopSong = () => {
+    clearTimeout(songTimer);
+    songTimer = null;
+    songBtn.classList.remove('playing');
+  };
+  const playSong = () => {
+    const notes = CHOIR_SONGS[choirSong++ % CHOIR_SONGS.length].split(' ');
+    let k = 0;
+    songBtn.classList.add('playing');
+    const step = () => {
+      if (k >= notes.length || document.hidden) { stopSong(); return; }
+      const n = notes[k++];
+      const i = CHOIR_NOTES.indexOf(n[0]);
+      const ms = n.endsWith('-') ? 880 : 440;
+      const voice = start(i);
+      setTimeout(() => stop(i, voice), ms * 0.8);
+      songTimer = setTimeout(step, ms);
+    };
+    step();
+  };
+  makeTappable(songBtn, () => { if (songTimer) stopSong(); else playSong(); });
+
+  wrap.append(stage, songBtn);
+  $screen.appendChild(wrap);
+  relayout = () => sizeTiles(stage, CHOIR.length, wrap.clientHeight - songBtn.offsetHeight - 12, 1.12);
+  relayout();
+  leaveScreen = () => { stopSong(); singing.forEach((v) => v && v.stop()); };
+}
+
+/* ---------- game 3: feed the monster the candy of its colour ---------- */
+
+const CANDY_COLORS = ['red', 'yellow', 'green', 'blue', 'orange', 'purple'];
+const CANDY_TOO_CLOSE = { red: ['orange'], orange: ['red', 'yellow'], yellow: ['orange'], blue: ['purple'], purple: ['blue'], green: [] };
+const CANDY_RU = { red: 'красную', yellow: 'жёлтую', green: 'зелёную', blue: 'синюю', orange: 'оранжевую', purple: 'фиолетовую' };
+
+function candySVG(hex) {
+  const dark = shade(hex, 0.7);
+  return `<svg viewBox="0 0 120 80" aria-hidden="true"><g fill="${hex}" stroke="${dark}" stroke-width="5" stroke-linejoin="round">
+    <path d="M34 40 L6 16 Q14 40 6 64 Z M86 40 L114 16 Q106 40 114 64 Z"/><circle cx="60" cy="40" r="30"/></g>
+    <path d="M44 28 Q50 18 62 17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"/></svg>`;
+}
+
+function renderYum() {
+  const wrap = el('div', 'yum fill');
+  const pet = el('button', 'yum-pet');
+  const tray = el('div', 'yum-tray');
+  let want = null;
+  let busy = true;
+
+  const ask = () => playVoice(`assets/monsters/${state.lang}_want_${want.key}.wav`,
+    state.lang === 'ru' ? `Хочу ${CANDY_RU[want.key]} конфетку!`
+      : `I want ${/^[aeiou]/.test(want.key) ? 'an' : 'a'} ${want.key} candy!`, state.lang);
+  const later = (fn, ms) => setTimeout(() => { if (wrap.isConnected) fn(); }, ms);
+  const pickFrom = (list) => list[Math.floor(Math.random() * list.length)];
+
+  const round = (askDelay) => {
+    const key = pickFrom(CANDY_COLORS.filter((k) => !want || k !== want.key));
+    want = findItem('colors', key);
+    pet.innerHTML = monsterSVG({
+      color: want.hex, mouth: 1,
+      body: Math.floor(Math.random() * MONSTER_BODIES.length),
+      eyes: Math.floor(Math.random() * MONSTER_EYES.length),
+      top: Math.floor(Math.random() * MONSTER_TOPS.length),
+    });
+    replay(pet, 'm-enter');
+
+    const options = [key];
+    while (options.length < 3) {
+      options.push(pickFrom(CANDY_COLORS.filter((c) => !options.some((o) => o === c || CANDY_TOO_CLOSE[o].includes(c)))));
+    }
+    tray.innerHTML = '';
+    options.sort(() => Math.random() - 0.5).forEach((k) => tray.appendChild(candyButton(findItem('colors', k))));
+    busy = false;
+    freezeInput(HOLDOVER_FREEZE); // taps meant for the last round must not answer this one
+    later(() => { if (!busy) ask(); }, askDelay);
+  };
+
+  const candyButton = (c) => {
+    const b = el('button', 'yum-candy', candySVG(c.hex));
+    b.dataset.candy = c.key;
+    makeTappable(b, () => {
+      if (busy || !b.isConnected) return false; // no-op: refund tap cooldown
+      if (c.key !== want.key) {
+        // not a mistake — it says its colour, the monster shakes its head and
+        // the matching candy waves
+        playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
+        replay(pet, 'm-nope');
+        const right = tray.querySelector(`[data-candy="${want.key}"]`);
+        later(() => { if (!busy && right) replay(right, 'nudge'); }, 700);
+        return;
+      }
+      busy = true;
+      pet.classList.add('singing'); // mouth wide open
+      const from = b.getBoundingClientRect();
+      const to = pet.getBoundingClientRect();
+      b.classList.add('flying'); // just the candy, without its card
+      const fly = b.animate([
+        { transform: 'none' },
+        { transform: `translate(${to.left + to.width / 2 - from.left - from.width / 2}px, ${to.top + to.height * 0.72 - from.top - from.height / 2}px) scale(.25)` },
+      ], { duration: 520, easing: 'cubic-bezier(.4,-.2,.7,1)', fill: 'forwards' });
+      fly.onfinish = () => {
+        if (!wrap.isConnected) return;
+        b.style.visibility = 'hidden';
+        pet.classList.remove('singing');
+        replay(pet, 'm-chew');
+        bubbleSound();
+        playVoice(`assets/monsters/${state.lang}_yum.wav`, state.lang === 'ru' ? 'Ням-ням-ням!' : 'Yum yum yum!', state.lang);
+        sparkle(to.left + to.width / 2, to.top + to.height * 0.6);
+        later(() => round(700), 1700);
+      };
+    });
+    return b;
+  };
+
+  makeTappable(pet, () => { if (busy) return false; ask(); });
+  wrap.append(pet, tray);
+  $screen.appendChild(wrap);
+  round(1500); // the game's own name is being spoken first
+}

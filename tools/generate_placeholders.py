@@ -165,6 +165,36 @@ TOPICS = {
     ],
 }
 
+# Spoken names of games and home-screen worlds: assets/ui/{en,ru}_<id>.wav
+# (ids and names as in T.games / WORLDS in app.js)
+UI_NAMES = [
+    ("letters", "Letters", "Буквы"), ("numbers", "Numbers", "Цифры"),
+    ("animals", "Animals", "Животные"), ("family", "Family", "Семья"),
+    ("colors", "Colors", "Цвета"), ("shapes", "Shapes", "Фигуры"),
+    ("weather", "Weather", "Погода"), ("fruits", "Fruits", "Фрукты"),
+    ("toys", "Toys", "Игрушки"), ("transport", "Transport", "Транспорт"),
+    ("food", "Food", "Еда"), ("emotions", "Emotions", "Эмоции"),
+    ("peekaboo", "Peekaboo!", "Ку-ку!"), ("bubbles", "Bubbles", "Пузырики"),
+    ("coloring", "Coloring", "Раскраска"), ("drawing", "Drawing", "Рисовалка"),
+    ("memory", "Find the pairs", "Найди пару"), ("puzzle", "Puzzle", "Пазл"),
+    ("feeding", "Feed me!", "Покорми!"), ("maker", "My monster", "Мой монстрик"),
+    ("choir", "Let's sing!", "Песенки"), ("yum", "Yum yum!", "Ням-ням!"),
+    ("world_monsters", "Monsters", "Монстрики"), ("world_play", "Let's play!", "Играть"),
+    ("world_art", "Let's draw!", "Рисовать"), ("world_words", "Words", "Слова"),
+    ("world_learn", "Let's learn!", "Учиться"),
+]
+
+# What the hungry monster says: assets/monsters/{en,ru}_<id>.wav (texts as in monsters.js)
+MONSTER_LINES = [
+    ("want_red", "I want a red candy!", "Хочу красную конфетку!"),
+    ("want_yellow", "I want a yellow candy!", "Хочу жёлтую конфетку!"),
+    ("want_green", "I want a green candy!", "Хочу зелёную конфетку!"),
+    ("want_blue", "I want a blue candy!", "Хочу синюю конфетку!"),
+    ("want_orange", "I want an orange candy!", "Хочу оранжевую конфетку!"),
+    ("want_purple", "I want a purple candy!", "Хочу фиолетовую конфетку!"),
+    ("yum", "Yum, yum, yum!", "Ням, ням, ням!"),
+]
+
 VOICE_FORMAT = "Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise."
 WAV_NOTE = ("The current file is a silent 0.05-second placeholder — the game detects it and speaks "
             "with the device voice until you replace it. Keep the file name.")
@@ -284,7 +314,8 @@ def main() -> None:
                 f"Animal sound: {sound}. Single clear call, 1–2 seconds, no music or background noise.\n"
                 f"Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine).\n{WAV_NOTE}")
         photo = ASSETS / "animals" / f"{key}_photo.png"
-        put_media(photo, PNG_TRANSPARENT)
+        if not photo.with_suffix(".jpg").exists():  # real photos are stored as .jpg
+            put_media(photo, PNG_TRANSPARENT)
         put_txt(photo.with_name(photo.name + ".txt"),
                 f"Real photo of a friendly-looking {en.lower()} ({ru}) — shown big when the card is "
                 f"tapped.\nUse a real photograph (or photo-realistic image): bright, clear, the animal "
@@ -351,6 +382,16 @@ def main() -> None:
                 put_txt(p.with_name(p.name + ".txt"),
                         f'Voice recording ({lang.upper()}): say "{word}" ({topic}: {en}). '
                         f"Clear, cheerful, child-friendly.\n{VOICE_FORMAT}\n{WAV_NOTE}")
+
+    # spoken game/world names and the hungry monster's lines ------------------
+    for folder, lines, how in (("ui", UI_NAMES, "Clear, cheerful, child-friendly"),
+                               ("monsters", MONSTER_LINES, "Funny, kind little-monster voice, not scary")):
+        for key, en, ru in lines:
+            for lang, text in (("en", en), ("ru", ru)):
+                p = ASSETS / folder / f"{lang}_{key}.wav"
+                put_media(p, wav)
+                put_txt(p.with_name(p.name + ".txt"),
+                        f'Voice recording ({lang.upper()}): say "{text}". {how}.\n{VOICE_FORMAT}\n{WAV_NOTE}')
 
     # assets/README --------------------------------------------------------
     put_txt(ASSETS / "README.md", """
