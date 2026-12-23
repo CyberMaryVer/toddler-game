@@ -38,13 +38,13 @@ can't leave the game.
 | 👾 Мой монстрик / My monster | poke the horns, eyes, mouth or tummy (or the buttons) — the monster changes; it is remembered and sings in the choir | no words needed |
 | 🎵 Песенки / Sing! | six monsters are six notes: hold to sing, several fingers at once; 🎵 plays a tune | no words needed |
 | 🍬 Ням-ням / Yum-yum | the monster asks for a candy of its own colour; any other candy just says its colour | EN/RU |
-| 🚪 Ку-ку! / Peekaboo | tap a door — someone from the family or an animal peeks out and greets | RU voices / animal sounds |
-| 🫧 Пузырики / Bubbles | endless bubbles float up — pop them! | no words needed |
-| 🖍️ Раскраска / Coloring | pick a color, tap parts of the picture to fill them in | color names EN/RU |
-| ✏️ Рисовалка / Drawing | thick felt-tip drawing over a hand outline, plus emoji stamps | color names EN/RU |
-| 🃏 Найди пару / Memory | find the pairs | EN/RU |
-| 🧩 Пазл / Puzzle | drag the pieces into place, 2 → 4 → 6 pieces | EN/RU |
-| 🍽️ Покорми! / Feed me! | give the animal something to eat | EN/RU |
+| 🚪 Ку-ку! / Peekaboo | somebody hides in a gift, a bush, an egg, behind a door: tap — “peekaboo!” — and family, an animal or the child's own monster pops out and speaks. Found friends stay; when all are found they hop and hide again | RU voices / animal sounds |
+| 🫧 Пузырики / Bubbles | the child's monster blows bubbles; pop them (a sliding hand works too), one carries an animal that says its sound and hops away; a tap on empty sky makes a new bubble | animal sounds |
+| 🖍️ Раскраска / Coloring | six pictures; paint spreads from the finger; when every part is coloured the picture comes alive. The sponge wipes, a second tap on it brings the picture back | color names EN/RU |
+| ✏️ Рисовалка / Drawing | fat brush, rainbow brush and stamps inside a hand outline; the hand button makes the painted hand wave and say hello; sponge as in Coloring | color names EN/RU |
+| 🃏 Найди пару / Memory | cards are sleeping monsters; the first card stays open and waits for its friend. 2 pairs twice, then 3 (4 on a tablet) | EN/RU |
+| 🧩 Пазл / Puzzle | jigsaw pieces with a magnet: drag, or tap twice. Every second puzzle is a friend that comes alive; the others are photos. 2, 2, 4, 4 pieces (2, 4, 4, 6 on a tablet) | EN/RU |
+| 🍽️ Покорми! / Feed me! | tap or drag any food: the animal opens its mouth, crunches, slurps or makes a sour face, and gets rounder. The thought bubble shows its favourite; after five bites it says thank you | EN/RU |
 
 Peekaboo, Bubbles and Coloring need **no new assets** — they reuse the family
 photos/voices, animal photos/sounds and color voices. Great for flights: they
@@ -79,7 +79,7 @@ automatically, one file at a time is fine.
 | `assets/shapes/` | `en_<shape>.wav`, `ru_<shape>.wav` | 16 |
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
 | `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 54 |
-| `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says | 14 |
+| `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says; `…_thanks.wav`, `…_hello.wav` — the fed animal and the painted hand | 18 |
 
 ### Family — your recordings
 
@@ -107,7 +107,10 @@ your real assets are safe.
 - `index.html` — open this to play
 - `data.js` — all words, names, colors, animals (edit here to add/change content)
 - `monsters.js` — monster drawings (SVG) and the three monster games
-- `app.js` — everything else: layout, menu, the other games
+- `critters.js` — the other drawings (animals, hiding places, colouring pages, jigsaw outline) and small shared helpers
+- `icons.js` — pictures of the menu: every game, the tabs and the buttons (`iconSVG(id)`), same style as the monsters
+- `play.js` — peekaboo, bubbles, feeding, pairs, puzzle, colouring, drawing
+- `app.js` — everything else: layout, menu, word games
 - `styles.css` — looks
 - `tools/generate_placeholders.py` — placeholder/description generator
 - `tools/generate_voices.py` — records missing voices with the macOS `say` command

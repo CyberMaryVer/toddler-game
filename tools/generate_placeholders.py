@@ -193,6 +193,9 @@ MONSTER_LINES = [
     ("want_orange", "I want an orange candy!", "Хочу оранжевую конфетку!"),
     ("want_purple", "I want a purple candy!", "Хочу фиолетовую конфетку!"),
     ("yum", "Yum, yum, yum!", "Ням, ням, ням!"),
+    # said by the fed animal and by the painted hand (texts as LINES in play.js)
+    ("thanks", "Thank you! Yummy!", "Спасибо! Вкусно!"),
+    ("hello", "Hello!", "Привет!"),
 ]
 
 VOICE_FORMAT = "Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise."

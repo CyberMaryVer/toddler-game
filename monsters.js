@@ -42,8 +42,8 @@ const MONSTER_BODIES = [
 
 const monsterEye = (x, y, r) => `<g class="m-eye">
   <circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="4"/>
-  <circle cx="${x}" cy="${y + r * 0.12}" r="${r * 0.55}" fill="${INK}"/>
-  <circle cx="${x + r * 0.2}" cy="${y - r * 0.12}" r="${r * 0.2}" fill="#fff"/></g>`;
+  <g class="m-pupil"><circle cx="${x}" cy="${y + r * 0.12}" r="${r * 0.55}" fill="${INK}"/>
+  <circle cx="${x + r * 0.2}" cy="${y - r * 0.12}" r="${r * 0.2}" fill="#fff"/></g></g>`;
 
 const MONSTER_EYES = [
   () => monsterEye(73, 96, 22) + monsterEye(127, 96, 22),
@@ -270,7 +270,7 @@ let choirSong = 0;
 function renderChoir() {
   const wrap = el('div', 'choir fill');
   const stage = el('div', 'tiles');
-  const songBtn = el('button', 'choir-song', '🎵');
+  const songBtn = el('button', 'choir-song', iconSVG('song'));
   songBtn.setAttribute('aria-label', 'Play a song');
 
   const singing = CHOIR.map(() => null); // the voice each monster is singing with right now

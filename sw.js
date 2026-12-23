@@ -5,7 +5,7 @@
      use, so anything the child has opened once works offline afterwards.
    On every release set V to the same number as ?v= in index.html: it drops the
    old cache and precaches the new code, so even a first visit works offline. */
-const V = '19';
+const V = '20';
 const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',
@@ -13,6 +13,9 @@ const SHELL = [
   './styles.css?v=' + V,
   './data.js?v=' + V,
   './monsters.js?v=' + V,
+  './critters.js?v=' + V,
+  './icons.js?v=' + V,
+  './play.js?v=' + V,
   './app.js?v=' + V,
   './manifest.webmanifest',
   './assets/manifest.json',
@@ -70,17 +73,39 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // cache-first for assets; cache successful same-origin responses on the way
+  // cache-first for assets; cache successful same-origin responses on the way.
+  // Media players ask for a part of a file: whole files are kept, the part is cut out.
+  const range = req.headers.get('range');
+  const whole = range ? new Request(req.url) : req;
+  const give = (res) => (range ? partOf(res, range) : res);
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
+    caches.match(whole).then((cached) => {
+      if (cached) return give(cached);
+      return fetch(whole).then((res) => {
         if (res && res.ok && new URL(req.url).origin === self.location.origin) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          caches.open(CACHE).then((c) => c.put(whole, copy));
         }
-        return res;
-      }).catch(() => cached);
+        return give(res);
+      });
     })
   );
 });
+
+async function partOf(res, range) {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(range);
+  if (!m || res.status !== 200) return res;
+  const body = await res.blob();
+  const from = Number(m[1]);
+  const to = Math.min(m[2] ? Number(m[2]) : Infinity, body.size - 1);
+  if (from > to) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${body.size}` } });
+  return new Response(body.slice(from, to + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': res.headers.get('Content-Type') || 'application/octet-stream',
+      'Content-Range': `bytes ${from}-${to}/${body.size}`,
+      'Content-Length': String(to - from + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}
