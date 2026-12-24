@@ -112,7 +112,7 @@ const PLACEHOLDER_PNG = Buffer.from(
   'base64'
 );
 
-for (const file of ['data.js', 'monsters.js', 'icons.js', 'things.js', 'moods.js', 'friends.js', 'rides.js']) { // the editor pages use the game's own code
+for (const file of ['data.js', 'monsters.js', 'critters.js', 'icons.js', 'things.js', 'moods.js', 'friends.js', 'rides.js', 'transport.js', 'find.js', 'pages.js', 'dress.js']) { // the editor pages use the game's own code
   app.get('/' + file, (req, res) => res.sendFile(path.join(__dirname, '../..', file)));
 }
 

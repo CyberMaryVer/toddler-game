@@ -123,7 +123,7 @@ const ring = (x, y, r) => `M${x - r} ${y} A${r} ${r} 0 1 1 ${x + r} ${y} A${r} $
 const PICS = {
   monster: { done: 'giggle',
     regions: {
-      ground: 'M-120 140 H4 Q100 122 196 140 H320 V330 H-120 Z',
+      ground: 'M-400 140 H4 Q100 122 196 140 H600 V330 H-400 Z',
       hornL: 'M60 46 C42 38 34 18 40 3 C58 6 74 16 86 32 Z', hornR: 'M140 46 C158 38 166 18 160 3 C142 6 126 16 114 32 Z',
       armL: 'M52 74 C22 72 4 92 8 116 C12 130 32 128 33 114 C34 104 40 100 52 100 Z', armR: 'M148 74 C178 72 196 92 192 116 C188 130 168 128 167 114 C166 104 160 100 148 100 Z',
       body: 'M100 26 C140 26 158 54 158 86 C158 122 136 144 100 144 C64 144 42 122 42 86 C42 54 60 26 100 26 Z',
@@ -134,7 +134,7 @@ const PICS = {
     } },
   cat: { sound: 'cat',
     regions: {
-      ground: 'M-120 148 H320 V330 H-120 Z',
+      ground: 'M-400 148 H600 V330 H-400 Z',
       tail: 'M134 136 C172 140 194 112 184 82 C178 66 154 72 158 90 C162 104 152 110 134 108 Z',
       body: 'M60 154 C46 116 66 84 100 84 C134 84 154 116 140 154 Z',
       belly: ring(100, 130, 20),
@@ -145,7 +145,7 @@ const PICS = {
     face: () => eyeS(78, 60, 11) + eyeS(122, 60, 11) + `<path d="M93 70 Q100 66 107 70 Q105 77 100 78 Q95 77 93 70 Z" fill="${INK}"/>` + smileS(100, 84, 9) },
   fish: { done: 'bubbles',
     regions: {
-      ground: 'M-120 138 H4 Q54 124 104 137 Q152 149 196 134 H320 V330 H-120 Z',
+      ground: 'M-400 138 H4 Q54 124 104 137 Q152 149 196 134 H600 V330 H-400 Z',
       tail: 'M140 80 L190 40 Q174 80 190 120 Z',
       fin: 'M66 44 C74 14 104 2 128 12 Q118 30 124 50 Z',
       back: 'M26 80 A62 44 0 1 1 150 80 A62 44 0 1 1 26 80 Z',
@@ -155,7 +155,7 @@ const PICS = {
     }, lines: 'M14 20 Q16 13 23 12', face: () => eyeS(54, 70, 12) + smileS(46, 92, 9) },
   car: { done: 'beep',
     regions: {
-      ground: 'M-120 130 H320 V330 H-120 Z',
+      ground: 'M-400 130 H600 V330 H-400 Z',
       sun: ring(24, 26, 19),
       body: 'M10 122 V94 Q10 76 32 73 L48 70 L62 32 Q66 22 78 22 H128 Q140 22 146 32 L168 70 L180 74 Q192 78 192 94 V122 Q192 128 186 128 H16 Q10 128 10 122 Z',
       window1: 'M62 68 L73 38 Q75 33 81 33 H98 V68 Z', window2: 'M107 68 V33 H126 Q133 33 137 39 L154 68 Z',
@@ -164,7 +164,7 @@ const PICS = {
   house: { done: 'door',
     regions: {
       sun: ring(26, 26, 19),
-      ground: 'M-120 126 H320 V330 H-120 Z',
+      ground: 'M-400 126 H600 V330 H-400 Z',
       trunk: 'M153 92 H183 V140 H153 Z', crown: ring(168, 74, 28),
       wall: 'M30 72 H134 V140 H30 Z', roof: 'M14 76 L82 10 L150 76 Z',
       window1: 'M34 82 H65 V113 H34 Z', window2: 'M99 82 H130 V113 H99 Z',
@@ -172,7 +172,7 @@ const PICS = {
     }, lines: 'M91 124 v4', face: () => eyeS(49.5, 97, 9) + eyeS(114.5, 97, 9) },
   flower: { done: 'giggle',
     regions: {
-      ground: 'M-120 146 H320 V330 H-120 Z',
+      ground: 'M-400 146 H600 V330 H-400 Z',
       sun: ring(174, 24, 19),
       leaf1: 'M98 122 C82 84 38 80 22 104 C38 138 84 136 98 122 Z', leaf2: 'M102 122 C118 84 162 80 178 104 C162 138 116 136 102 122 Z',
       petal1: ring(100, 24, 21), petal2: ring(132, 47, 21), petal3: ring(120, 84, 21), petal4: ring(80, 84, 21), petal5: ring(68, 47, 21),
@@ -180,10 +180,9 @@ const PICS = {
       pot: 'M66 118 H134 L125 150 Q123 157 116 157 H84 Q77 157 75 150 Z',
     }, face: () => eyeS(91, 53, 8) + eyeS(109, 53, 8) + smileS(100, 67, 9) },
 };
-function pictureSVG(key, fills = {}) {
-  const p = PICS[key];
-  return `<svg class="cpic" viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-    <path class="region" data-r="sky" d="M-120 -170 H320 V330 H-120 Z" stroke="none" fill="${fills.sky || '#fff'}"/>
+function pictureSVG(p, fills = {}) {
+  return `<svg class="cpic" viewBox="0 0 200 ${p.high || 160}" xmlns="http://www.w3.org/2000/svg" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path class="region" data-r="sky" d="M-400 -170 H600 V380 H-400 Z" stroke="none" fill="${fills.sky || '#fff'}"/>
     ${Object.entries(p.regions).map(([r, d]) => `<path class="region" data-r="${r}" d="${d}" fill="${fills[r] || '#fff'}"/>`).join('')}
     <g pointer-events="none">${p.lines ? `<path d="${p.lines}" fill="none"/>` : ''}<g stroke="none">${p.face()}</g></g></svg>`;
 }
@@ -193,8 +192,8 @@ const SPONGE = `<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M14 34 Q12
   <g fill="#fff" stroke="#7cc3ea" stroke-width="3"><circle cx="16" cy="18" r="9"/><circle cx="32" cy="9" r="6"/><circle cx="88" cy="12" r="7"/></g></svg>`;
 const WAND = (ring = '#ffd93d') => `<path d="M192 166 L206 96" stroke="#ff6fa8" stroke-width="9" stroke-linecap="round"/><circle cx="210" cy="66" r="27" fill="rgba(200,240,255,.55)" stroke="${ring}" stroke-width="9"/>`;
 const PUFF = `<g class="m-puff"><g fill="#ff4f7b" opacity=".45"><circle cx="46" cy="136" r="19"/><circle cx="154" cy="136" r="19"/></g></g>`;
-/* memory card back: a monster asleep; the card itself carries the colour */
-const sleeperSVG = (color) => `<svg viewBox="0 0 200 200" aria-hidden="true">
+/* the back of a card: a monster asleep; the card itself carries the colour */
+const sleeperSVG = (color) => `<svg viewBox="0 -23 200 200" aria-hidden="true">
   <path d="M42 54 Q30 34 38 12 Q58 20 74 44 Z M158 54 Q170 34 162 12 Q142 20 126 44 Z" fill="#fff0c2" stroke="${shade(color, 0.66)}" stroke-width="5" stroke-linejoin="round"/>
   <g fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"><path d="M44 96 Q64 114 84 96 M116 96 Q136 114 156 96 M82 134 Q100 150 118 134"/></g>
   <g fill="#ff4f7b" opacity=".35"><circle cx="42" cy="124" r="13"/><circle cx="158" cy="124" r="13"/></g></svg>`;
@@ -325,25 +324,26 @@ function hidePlace(h) {                              // -> nodes for one tile
 /* ---------- shared: one finger per thing, many things at once ---------- */
 function dragOrTap(node, h) { // h = { start(e) -> false to refuse, move(dx, dy, e) -> 'done' when caught, end(tap, e) }
   let id = null, x0 = 0, y0 = 0, far = 0;
+  const ENDS = ['pointerup', 'pointercancel'];
+  const free = () => { id = null; ENDS.forEach((n) => document.removeEventListener(n, up)); };
+  const up = (e) => {
+    if (e.pointerId !== id) return;
+    free();
+    if (node.isConnected) h.end(e.type === 'pointerup' && far < TAP_MOVE, e);
+  };
   node.addEventListener('pointerdown', (e) => {
     if (id !== null || Date.now() < inputFreezeUntil || h.start(e) === false) return;
     e.preventDefault();
     id = e.pointerId; x0 = e.clientX; y0 = e.clientY; far = 0;
+    ENDS.forEach((n) => document.addEventListener(n, up)); // on the document: a node that is moved meanwhile loses its finger
     try { node.setPointerCapture(id); } catch (err) { /* synthetic */ }
   });
   node.addEventListener('pointermove', (e) => {
     if (e.pointerId !== id) return;
     const dx = e.clientX - x0, dy = e.clientY - y0;
     far = Math.max(far, Math.hypot(dx, dy));
-    if (far > 6 && h.move(dx, dy, e) === 'done') id = null;
+    if (far > 6 && h.move(dx, dy, e) === 'done') free();
   });
-  const up = (e) => {
-    if (e.pointerId !== id) return;
-    id = null;
-    h.end(e.type === 'pointerup' && far < TAP_MOVE, e);
-  };
-  node.addEventListener('pointerup', up);
-  node.addEventListener('pointercancel', up);
 }
 
 /* ---------- colouring ---------- */
@@ -363,7 +363,9 @@ function regionAt(stage, x, y, exact) {
   return under;
 }
 let splashId = 0;
+const splashes = new Set(); // those still spreading; each can be finished at once
 function splashFill(region, clientX, clientY, color) {
+  if (region.getAnimations().length) { region.setAttribute('fill', color); return; } // it is flying or hopping: a splash would stay behind
   const svg = region.ownerSVGElement, NS = 'http://www.w3.org/2000/svg';
   const p = new DOMPoint(clientX, clientY).matrixTransform(svg.getScreenCTM().inverse());
   const b = region.getBBox();
@@ -385,7 +387,8 @@ function splashFill(region, clientX, clientY, color) {
   line.setAttribute('class', ''); line.removeAttribute('data-r');
   line.setAttribute('fill', 'none'); line.setAttribute('pointer-events', 'none');
   region.after(clip, holder, line);
-  const done = () => { region.setAttribute('fill', color); clip.remove(); holder.remove(); line.remove(); };
+  const done = () => { if (splashes.delete(done)) region.setAttribute('fill', color); clip.remove(); holder.remove(); line.remove(); };
+  splashes.add(done);
   paint.animate([{ transform: 'scale(.05)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = done;
   setTimeout(() => { if (holder.isConnected) done(); }, 600);  // hidden tab: animations may not finish
 }

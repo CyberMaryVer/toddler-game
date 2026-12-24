@@ -212,8 +212,8 @@ function makeFace(pet, eyes, lips) {
 }
 
 const moodVoices = () => Object.keys(REACTIONS).map((id) => `assets/reactions/${state.lang}_${id}.wav`);
-function moodVoice(id) {
-  playVoice(`assets/reactions/${state.lang}_${id}.wav`, REACTIONS[id].sound, state.lang);
+function moodVoice(id, hummed) { // hummed(): there is no recording, the synthesised sound begins now
+  playVoice(`assets/reactions/${state.lang}_${id}.wav`, () => { REACTIONS[id].sound(); if (hummed) hummed(); }, state.lang);
 }
 
 /* The whole answer: face, movement, flying things and the voice; then the usual face again and `then`.

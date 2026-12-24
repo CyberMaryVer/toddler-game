@@ -1,6 +1,6 @@
 # Игралочка · Playtime
 
-A toddler game (about 2–3 years) with 25 mini-games. No installs, no internet,
+A toddler game (about 2–3 years) with 27 mini-games. No installs, no internet,
 no dependencies — one tap on anything makes it react with sound and animation.
 There are no wrong answers anywhere.
 
@@ -43,9 +43,11 @@ can't leave the game.
 | 🚪 Ку-ку! / Peekaboo | somebody hides in a gift, a bush, an egg, behind a door: tap — “peekaboo!” — and family, an animal or the child's own monster pops out and speaks. Found friends stay; when all are found they hop and hide again | RU voices / animal sounds |
 | 🫧 Пузырики / Bubbles | the child's monster blows bubbles; pop them (a sliding hand works too), one carries an animal that says its sound and hops away; a tap on empty sky makes a new bubble | animal sounds |
 | 🖍️ Раскраска / Coloring | six pictures; paint spreads from the finger; when every part is coloured the picture comes alive. The sponge wipes, a second tap on it brings the picture back | color names EN/RU |
+| 🖼️ Картинки / Pictures | choose one of eight pages — plane, house, Santa, Christmas tree, cat, dog, bear, blocks — and paint it as in Coloring. A finished page does something of its own: the plane flies a round, somebody looks out of the house, the tree lights up and plays its song… The four squares lead back to the choice (`pages.js`) | EN/RU |
 | ✏️ Рисовалка / Drawing | fat brush, rainbow brush and stamps inside a hand outline; the hand button makes the hand wave and say hello. When the whole hand is painted, its fingers get faces and sing “Finger Family”. Sponge as in Coloring | color names EN/RU |
+| 👒 Модница / Dress up | a girl's face without eyes and a mouth: drag them (or tap) to their places, then glasses, earrings, bows… She sees, blinks, talks and says thank you; the arrow brings another girl, six in all (`dress.js`) | EN/RU |
 | ✈️ Поехали! / Let's go! | a plane, a helicopter and a car with monsters at the wheel: a tap sends each on a tour across the screen — a loop, a rainbow, flowers from the sky, a jump, reversing — and back home. The sun and the clouds answer too (`rides.js`) | EN/RU |
-| 🃏 Найди пару / Memory | cards are sleeping monsters; the first card stays open and waits for its friend. 2 pairs twice, then 3 (4 on a tablet) | EN/RU |
+| 🔎 Найди! / Find it! | four cards lie open and the child's monster asks for one of them (“Find the plane!”); the cards close where they are, the child finds the right one: a fanfare, fireworks (a tap adds more). Another card says who it is and hides again, then the bubble shows what is looked for. 37 things: transport, animals, toys, fruits (`find.js`) | EN/RU |
 | 🧩 Пазл / Puzzle | an animal or a monster in 2, 2, 4, 4 pieces with a magnet: drag, or tap twice. The finished friend comes alive and brings a present. A tap opens the box: a toy, a guest, a monster, a singing picture or a swarm of things to catch — 41 surprises, none comes back until all have been there (`gifts.js`) | EN/RU |
 | 🍽️ Покорми! / Feed me! | tap or drag any food: the animal opens its mouth, chews or slurps, shows how it was (sour, hot, delicious, a hiccup, a sneeze…) and gets rounder; a poke tickles it. The thought bubble shows its favourite; after five bites it says thank you | EN/RU |
 
@@ -81,10 +83,12 @@ automatically, one file at a time is fine.
 | `assets/colors/` | `en_<color>.wav`, `ru_<color>.wav` | 20 |
 | `assets/shapes/` | `en_<shape>.wav`, `ru_<shape>.wav` | 16 |
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
-| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 60 |
+| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 64 |
 | `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says; `…_thanks.wav`, `…_hello.wav` — the fed animal and the painted hand | 18 |
 | `assets/reactions/` | `en_<mood>.wav`, `ru_<mood>.wav` — how the monsters and animals react (“Mmm!”, “Achoo!”). Silent placeholders: until they are recorded, the game makes a wordless sound of its own | 40 |
-| `assets/friends/` | `en_<phrase>.wav`, `ru_<phrase>.wav` — what the monsters say in “Let's chat!” and “Brush teeth” | 46 |
+| `assets/friends/` | `en_<phrase>.wav`, `ru_<phrase>.wav` — what the monsters say in “Let's chat!” and “Brush teeth”, and the girl in “Dress up” | 60 |
+| `assets/find/` | `en_<thing>.wav`, `ru_<thing>.wav` — “Find the plane!” | 74 |
+| `assets/pages/` | `en_<page>.wav`, `ru_<page>.wav` — names of the pages without a word elsewhere, “Happy New Year!” | 8 |
 
 ### Family — your recordings
 
@@ -139,10 +143,14 @@ your real assets are safe.
 - `gifts.js` — the present after a puzzle and everything that can be in it
 - `friends.js` — the talking monsters and the teeth to brush
 - `rides.js` — the plane, the helicopter and the car
-- `play.js` — peekaboo, bubbles, feeding, pairs, puzzle, colouring, drawing
+- `transport.js` — drawings of the ten kinds of transport for “Find it!”
+- `find.js` — “Find it!”, the fanfare and the fireworks (`fireworks(node)`)
+- `pages.js` — the eight pages of “Pictures” and what each does when it is finished
+- `dress.js` — the girl, her finery and the dressing-up game
+- `play.js` — peekaboo, bubbles, feeding, puzzle, colouring (`paintPage`, also used by “Pictures”), drawing
 - `app.js` — everything else: layout, menu, word games
 - `styles.css` — looks
 - `utilities/family-editor/record.html`, `record.js` — the page that records the words in your own voice
 - `tools/generate_placeholders.py` — placeholder/description generator
 - `tools/generate_voices.py` — records missing voices with the macOS `say` command
-  (not the reactions and not the phrases of `assets/friends`: those wait for a parent's voice)
+  (not the reactions and not the phrases of `assets/friends`, `find` and `pages`: those wait for a parent's voice)

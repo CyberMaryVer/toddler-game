@@ -1,5 +1,5 @@
-/* The five play games (peekaboo, bubbles, feeding, pairs, puzzle) and the two
-   art games (colouring, drawing).
+/* Four play games (peekaboo, bubbles, feeding, puzzle) and two art games
+   (colouring, drawing).
 
    One rhythm everywhere: a small action → something is complete → it comes
    alive → the next round. Nothing is ever wrong, nothing is locked, and a touch
@@ -450,96 +450,6 @@ function renderFeeding() {
   cards.forEach((c) => { if (!c._food) put(c); });
 }
 
-/* ---------- pairs: wake the sleeping monsters, the first card waits for its friend ---------- */
-
-let memoryRound = 0;
-
-function renderMemory() {
-  const pairs = memoryRound < 2 ? 2 : roomy() ? 4 : 3;
-  const box = tileScreen('memory', pairs * 2);
-
-  // one from each group, so no two pictures look alike
-  const animals = shuffled(DATA.animals).map((it) => ({ cat: 'animals', it }));
-  const things = shuffled(['toys', 'food']).map((cat) => ({
-    cat, it: pickOne(DATA.topics[cat].filter((t) => t.key !== 'puzzle')), // nine tiny pictures: unreadable on a card
-  }));
-  const items = [animals[0], things[0], things[1], animals[1]].slice(0, pairs);
-
-  let waiting = null, closing = null, misses = 0, found = 0, done = false;
-  const partner = (card) => cards.find((c) => c !== card && c._item === card._item);
-  const hello = (card) => { replay(card, 'm-hop'); speakItem(card._item.cat, card._item.it); };
-  const shut = (card) => {
-    card.classList.remove('open');
-    if (closing === card) closing = null;
-    sfx.close();
-  };
-
-  const finish = () => {
-    done = true;
-    afterVoice(box, 900, 3800, () => {
-      cards.forEach((c, i) => later(c, () => replay(c, 'm-hop'), i * 110));
-      sfx.tada();
-      [cards[0], cards[cards.length - 1]].forEach((c) => {
-        const r = c.getBoundingClientRect();
-        sparkle(r.left + r.width / 2, r.top + r.height / 2);
-      });
-      afterVoice(box, 1700, 4000, () => { memoryRound++; nextRound(); });
-    });
-  };
-
-  const turn = (card) => {
-    if (done || card.classList.contains('open')) { hello(card); return; }
-    if (closing) shut(closing);
-    card.classList.add('open');
-    speakItem(card._item.cat, card._item.it);
-    if (!waiting) {
-      waiting = card;
-      card.classList.add('waiting');
-      misses = 0;
-    } else if (card._item === waiting._item) {
-      const pair = [waiting, card];
-      pair.forEach((c) => { c.classList.add('matched'); c.classList.remove('waiting'); });
-      waiting = null;
-      found++;
-      later(box, () => {
-        pair.forEach((c) => replay(c, 'm-hop'));
-        sfx.plink(found * 2);
-        later(box, () => sfx.plink(found * 2 + 2), 120);
-      }, 450);
-      if (found === pairs) finish();
-    } else { // only the other one goes back to sleep: the child keeps looking for one known picture
-      misses++;
-      closing = card;
-      const turnId = card._turn = (card._turn || 0) + 1; // it may be opened again before this ends
-      afterVoice(card, 1700, 3600, () => { if (closing === card && card._turn === turnId) shut(card); });
-      if (misses >= 2) later(box, () => { if (waiting) replay(partner(waiting), 'nudge'); }, 900);
-    }
-  };
-
-  const cards = shuffled([...items, ...items]).map((item, i) => {
-    const card = el('button', 'tile mem-card open');
-    const flip = el('div', 'mem-flip');
-    const color = MONSTER_COLORS[i % MONSTER_COLORS.length];
-    const front = el('div', 'mem-front', sleeperSVG(color));
-    front.style.background = color;
-    const back = el('div', 'mem-back');
-    back.appendChild(imgOrEmoji(`assets/${item.cat}/${item.it.key}.png`, drawnOrEmoji(item.cat, item.it)));
-    flip.append(front, back);
-    card.appendChild(flip);
-    card._item = item;
-    makeTappable(card, () => turn(card), SLIDE);
-    box.appendChild(card);
-    if (memoryRound) replay(card, 'm-enter');
-    return card;
-  });
-  // first a good look at everything
-  afterVoice(box, pairs > 2 ? 3000 : 2200, 5500, () => cards.forEach((c, i) => later(c, () => {
-    if (c !== waiting && c !== closing && !c.classList.contains('matched')) c.classList.remove('open');
-  }, i * 120)));
-
-  idleHint = () => (waiting ? partner(waiting) : null);
-}
-
 /* ---------- puzzle: jigsaw pieces with a magnet; the finished friend comes alive and brings a present ---------- */
 
 let puzzleRound = 0;
@@ -720,6 +630,7 @@ function renderPuzzle() {
           sfx.lift();
         },
         move(dx, dy, e) {
+          if (solved.has(i)) return 'done'; // another finger has put it in its place
           const x = e.clientX - home.left - u;
           const y = e.clientY - home.top - v - Math.min(40, ph * 0.2); // a little above the finger, to be seen
           p.style.transform = `translate(${x}px, ${y}px) scale(1)`;
@@ -729,6 +640,7 @@ function renderPuzzle() {
           }
         },
         end(tap) {
+          if (solved.has(i)) return;
           p.classList.remove('dragging');
           const from = p.style.transform;
           p.style.transform = `scale(${small})`;
@@ -790,55 +702,71 @@ const colorCells = (selected, onPick, quiet = () => false) => DATA.colors.map((c
 
 /* ---------- colouring: fill every part and the picture comes alive ---------- */
 
-const coloring = { pic: 'monster', color: '#e53935', fills: {}, wiped: {}, happy: {} };
 const CHEERS = {
   giggle: monsterGiggle,
   bubbles: () => [0, 150, 300].forEach((ms) => setTimeout(bubbleSound, ms)),
   beep: () => sfx.beep(),
   door: () => [0, 0.2].forEach((w) => blip(180, 120, 0.07, 0.15, 'sine', w)),
 };
+/* a colouring book: its pictures, which one is open, the chosen colour and what the child has painted;
+   party(key, page) is what a finished picture does (true: it also moves by itself), again() the same
+   when it is touched later on */
+const coloring = {
+  pics: PICS, pic: 'monster', color: '#e53935', fills: {}, wiped: {}, happy: {},
+  party: (key) => { if (PICS[key].sound) speakItem('animals', findItem('animals', PICS[key].sound)); else CHEERS[PICS[key].done](); },
+};
 
-function renderColoring() {
-  const key = coloring.pic, pic = PICS[key];
-  const fills = coloring.fills[key] || (coloring.fills[key] = {});
+const renderColoring = () => paintPage(coloring, { id: 'next', html: ARROW, cls: 'card act flip', run: () => {
+  const keys = Object.keys(PICS);
+  coloring.pic = keys[(keys.indexOf(coloring.pic) + 1) % keys.length];
+  nextRound();
+  replay($screen.querySelector('.cpage'), 'm-enter');
+} });
+
+/* one page of a book; `last` is the tool after the colours and the sponge */
+function paintPage(book, last) {
+  const key = book.pic, pic = book.pics[key];
+  if (!book.fills[key]) book.fills[key] = {};
   const parts = Object.keys(pic.regions).filter((r) => r !== 'ground'); // sky and ground are extra
   const wrap = el('div', 'paint-wrap fill');
   const stage = el('div', 'paint-stage looks');
   const page = el('div', 'cpage');
   stage.appendChild(page);
-  const draw = () => { page.innerHTML = pictureSVG(key, coloring.fills[key]); };
+  const draw = () => { page.innerHTML = pictureSVG(pic, book.fills[key]); };
   draw();
 
   let mouthTimer = null;
+  const busy = () => !!book.busy && book.busy(); // the picture is moving by itself: its mouth too
   const openMouth = (ms) => {
     page.classList.add('singing');
     clearTimeout(mouthTimer);
-    mouthTimer = later(page, () => page.classList.remove('singing'), ms);
+    mouthTimer = later(page, () => { if (!busy()) page.classList.remove('singing'); }, ms);
   };
-  const isDone = () => parts.every((r) => coloring.fills[key][r]);
+  const isDone = () => parts.every((r) => book.fills[key][r]);
   const cheer = () => {
-    replay(page, 'm-hop');
-    openMouth(1300);
-    later(page, () => replay(page, 'm-hop'), 650);
-    if (pic.sound) speakItem('animals', findItem('animals', pic.sound)); else CHEERS[pic.done]();
+    if (!book.party(key, page)) { // it did not move by itself
+      replay(page, 'm-hop');
+      openMouth(1300);
+      later(page, () => replay(page, 'm-hop'), 650);
+    }
     const r = stage.getBoundingClientRect();
     [0.3, 0.7].forEach((x) => sparkle(r.left + r.width * x, r.top + r.height * 0.45));
   };
 
   const paint = (g, x, y) => {
-    const r = g.dataset.r, mine = coloring.fills[key];
+    const r = g.dataset.r, mine = book.fills[key];
     const fresh = !mine[r];
-    mine[r] = coloring.color;
-    splashFill(g, x, y, coloring.color);
+    mine[r] = book.color;
+    splashFill(g, x, y, book.color);
     sfx.splat();
-    openMouth(400);
     if (fresh) sfx.plink(Object.keys(mine).length);
-    if (coloring.happy[key]) {
-      replay(page, 'm-hop');
+    if (book.happy[key]) {
+      if (!book.again || !book.again(key, page)) replay(page, 'm-hop');
     } else if (isDone()) {
-      coloring.happy[key] = true;
-      later(page, () => { if (coloring.happy[key]) cheer(); }, 450);
+      book.happy[key] = true;
+      later(page, () => { if (book.happy[key]) cheer(); }, 450);
     }
+    if (!busy()) openMouth(400);
   };
 
   const fingers = new Map(); // pointerId -> {last part, started on the background?}
@@ -863,38 +791,32 @@ function renderColoring() {
   ['pointerup', 'pointercancel'].forEach((n) => stage.addEventListener(n, (e) => fingers.delete(e.pointerId)));
 
   const sponge = () => { // wipes the page; once more brings it back, so nothing is lost by accident
-    if (Object.keys(coloring.fills[key]).length) {
-      coloring.wiped[key] = coloring.fills[key];
-      coloring.fills[key] = {};
-      coloring.happy[key] = false;
+    const painted = Object.keys(book.fills[key]).length;
+    if (!painted && !book.wiped[key]) return false;
+    if (book.hush) book.hush(page);
+    if (painted) {
+      book.wiped[key] = book.fills[key];
+      book.fills[key] = {};
+      book.happy[key] = false;
       sfx.squeak();
       page.firstChild.classList.add('fade');
       later(page, draw, 260);
-    } else if (coloring.wiped[key]) {
-      coloring.fills[key] = coloring.wiped[key];
-      delete coloring.wiped[key];
-      coloring.happy[key] = isDone();
+    } else {
+      book.fills[key] = book.wiped[key];
+      delete book.wiped[key];
+      book.happy[key] = isDone();
       sfx.open();
       draw();
-    } else {
-      return false;
     }
   };
-  const next = () => {
-    const keys = Object.keys(PICS);
-    coloring.pic = keys[(keys.indexOf(key) + 1) % keys.length];
-    nextRound();
-    replay($screen.querySelector('.cpage'), 'm-enter');
-  };
-
   const grid = paintGrid([
-    ...colorCells(coloring.color, (hex) => { coloring.color = hex; }),
+    ...colorCells(book.color, (hex) => { book.color = hex; }),
     { id: 'sponge', html: SPONGE, cls: 'card', run: sponge },
-    { id: 'next', html: ARROW, cls: 'card act flip', run: next },
+    last,
   ]);
   wrap.append(stage, grid);
   $screen.appendChild(wrap);
-  idleHint = () => (coloring.happy[key] ? grid.lastChild : null);
+  idleHint = () => (book.happy[key] ? grid.lastChild : null);
 }
 
 /* ---------- drawing: a fat brush inside a hand that can wave ---------- */

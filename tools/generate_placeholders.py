@@ -176,7 +176,8 @@ UI_NAMES = [
     ("food", "Food", "Еда"), ("emotions", "Emotions", "Эмоции"),
     ("peekaboo", "Peekaboo!", "Ку-ку!"), ("bubbles", "Bubbles", "Пузырики"),
     ("coloring", "Coloring", "Раскраска"), ("drawing", "Drawing", "Рисовалка"),
-    ("memory", "Find the pairs", "Найди пару"), ("puzzle", "Puzzle", "Пазл"),
+    ("find", "Find it!", "Найди!"), ("puzzle", "Puzzle", "Пазл"),
+    ("pages", "Pictures", "Картинки"), ("fashion", "Let's dress up!", "Модница"),
     ("feeding", "Feed me!", "Покорми!"), ("maker", "My monster", "Мой монстрик"),
     ("choir", "Let's sing!", "Песенки"), ("yum", "Yum yum!", "Ням-ням!"),
     ("chat", "Let's chat!", "Поболтаем!"), ("teeth", "Let's brush teeth!", "Чистим зубки!"), ("rides", "Let's go!", "Поехали!"),
@@ -227,6 +228,40 @@ FRIEND_LINES = [ # id, en, ru, how to say it (shown on the recording page)
     ("teeth_rinse", "And now some water!", "А теперь водичка!", "пора полоскать рот"),
     ("teeth_clean", "Thank you! My teeth are shining!", "Спасибо! Зубки блестят!", "радостно, гордясь зубами"),
     ("teeth_you", "{name}, have you brushed your teeth?", "{name}, а ты почистила зубки?", "ласково, с улыбкой"),
+    # the girl who dresses up (dress.js)
+    ("girl_eyes", "Where are my eyes?", "А где мои глазки?", "девочка без глаз: удивлённо, весело"),
+    ("girl_mouth", "Where is my mouth?", "А где мой ротик?", "девочка без рта: удивлённо, весело"),
+    ("girl_see", "Oh, I can see you!", "Ой, я тебя вижу!", "радостно: глазки уже на месте"),
+    ("girl_talk", "La-la-la! I can sing!", "Ля-ля-ля! Я умею петь!", "ля-ля-ля напой: ротик уже на месте"),
+    ("girl_pretty", "Oh, how pretty!", "Ой, как красиво!", "с восторгом, глядя в зеркало"),
+    ("girl_suits", "Does it suit me?", "Мне идёт?", "кокетливо"),
+    ("girl_done", "Thank you! I look wonderful!", "Спасибо! Я настоящая модница!", "гордо и радостно"),
+]
+
+# "Find the plane!": assets/find/{en,ru}_<key>.wav (keys and words as in FIND in find.js)
+FIND_WORDS = [
+    ("car", "car", "машину"), ("bus", "bus", "автобус"), ("train", "train", "поезд"),
+    ("plane", "plane", "самолёт"), ("helicopter", "helicopter", "вертолёт"), ("ship", "ship", "корабль"),
+    ("bike", "bicycle", "велосипед"), ("tractor", "tractor", "трактор"),
+    ("firetruck", "fire truck", "пожарную машину"), ("rocket", "rocket", "ракету"),
+    ("cow", "cow", "корову"), ("horse", "horse", "лошадку"), ("cat", "cat", "кошку"), ("dog", "dog", "собачку"),
+    ("frog", "frog", "лягушку"), ("monkey", "monkey", "обезьянку"), ("elephant", "elephant", "слона"),
+    ("mouse", "mouse", "мышку"), ("rabbit", "rabbit", "зайчика"), ("bee", "bee", "пчёлку"),
+    ("ball", "ball", "мячик"), ("teddy", "teddy bear", "мишку"), ("doll", "doll", "куклу"),
+    ("blocks", "blocks", "кубики"), ("drum", "drum", "барабан"), ("balloon", "balloon", "шарик"),
+    ("robot", "robot", "робота"),
+    ("apple", "apple", "яблоко"), ("banana", "banana", "банан"), ("orange", "orange", "апельсин"),
+    ("pear", "pear", "грушу"), ("strawberry", "strawberry", "клубнику"), ("watermelon", "watermelon", "арбуз"),
+    ("grapes", "grapes", "виноград"), ("lemon", "lemon", "лимон"), ("cherry", "cherry", "вишню"),
+    ("peach", "peach", "персик"),
+]
+
+# The colouring book: assets/pages/{en,ru}_<id>.wav (texts as PAGE_NAMES and PAGE_LINES in pages.js)
+PAGE_LINES = [
+    ("house", "House", "Домик", "ясно и весело"),
+    ("santa", "Santa Claus", "Дед Мороз", "ясно и весело"),
+    ("tree", "Christmas tree", "Ёлочка", "ясно и весело"),
+    ("newyear", "Happy New Year!", "С Новым годом!", "торжественно, как Дед Мороз"),
 ]
 
 # How monsters and animals answer: assets/reactions/{en,ru}_<id>.wav (ids as in moods.js).
@@ -451,6 +486,20 @@ def main() -> None:
                 put_media(p, wav)
                 put_txt(p.with_name(p.name + ".txt"),
                         f'Voice recording ({lang.upper()}): say "{text}". {how}.\n{VOICE_FORMAT}\n{WAV_NOTE}')
+
+    for key, en, ru in FIND_WORDS:
+        for lang, text in (("en", f"Find the {en}!"), ("ru", f"Найди {ru}!")):
+            p = ASSETS / "find" / f"{lang}_{key}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{text}". Hint: "весело, как в прятках". Clear, playful.\n{VOICE_FORMAT}\n{WAV_NOTE}')
+
+    for key, en, ru, hint in PAGE_LINES:
+        for lang, text in (("en", en), ("ru", ru)):
+            p = ASSETS / "pages" / f"{lang}_{key}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{text}". Hint: "{hint}". Clear, cheerful.\n{VOICE_FORMAT}\n{WAV_NOTE}')
 
     for key, en, ru, hint in FRIEND_LINES:
         for lang, text in (("en", en), ("ru", ru)):

@@ -167,9 +167,13 @@ const GROUPS = [
   ['ui', 'Названия игр', 'это игра говорит в меню'],
   ['monsters', 'Фразы монстриков', 'говори весело: голос сам станет повыше, как у монстрика'],
   ['reactions', 'Реакции монстриков и зверят', 'голос сам станет повыше'],
-  ['friends', 'Монстрики разговаривают', 'голос сам станет повыше'],
+  ['friends', 'Монстрики и модница разговаривают', 'голос сам станет повыше'],
+  ['find', 'Игра «Найди!»', 'голос сам станет повыше, как у монстрика'],
+  ['pages', 'Картинки для раскраски'],
 ];
-const HIGHER = ['monsters', 'reactions', 'friends'];
+const $screen = document; // critters.js: the faces here watch the pointer too
+const findItem = (topic, key) => (DATA.topics[topic] || DATA[topic]).find((i) => i.key === key); // in the game it comes from app.js
+const HIGHER = ['monsters', 'reactions', 'friends', 'find'];
 const SHAPES = { circle: '●', square: '■', triangle: '▲', star: '★', heart: '♥', oval: '⬬', rectangle: '▬', diamond: '◆' }; // drawn as text
 
 let words = [];  // { path, say, done, topic, title, hint, before }
@@ -201,6 +205,12 @@ function picture(w) {
   else if (w.topic === 'reactions') { // the face this sound belongs to
     box.innerHTML = monsterSVG(YUM_MONSTER);
     if (REACTIONS[key]) makeFace(box, REACTIONS[key].eyes, REACTIONS[key].lips);
+  } else if (w.topic === 'find') {
+    box.innerHTML = findArt(Object.keys(FIND).find((group) => FIND[group][key]), key);
+  } else if (w.topic === 'pages') {
+    box.innerHTML = pictureSVG(PAGES[key === 'newyear' ? 'santa' : key]);
+  } else if (GIRL_LINES[key]) { // as she is when she says it
+    box.innerHTML = key === 'girl_eyes' ? girlSVG(GIRL_LOOKS[0]) : fashionIcon();
   } else if (TEETH_LINES[key]) {
     box.innerHTML = teethSVG(TEETH_CAST[0]);
   } else if (w.topic === 'friends') { // the one who says it
@@ -209,7 +219,7 @@ function picture(w) {
     if (line) makeFace(box, line.eyes, line.lips);
   } else if (w.topic === 'monsters' || !item) {
     const id = key.replace(/^world_/, 'w_');
-    const own = { chat: chatIcon, teeth: teethIcon, rides: rideIcon }[key];
+    const own = { chat: chatIcon, teeth: teethIcon, rides: rideIcon, find: findIcon, pages: pagesIcon, fashion: fashionIcon }[key];
     box.innerHTML = w.topic === 'ui' && own ? own() : w.topic === 'ui' && ICONS[id] ? iconSVG(id, 'ru') : monsterSVG(key === 'yum' ? YUM_MONSTER : CHOIR_MONSTER);
   } else {
     box.innerHTML = thingSVG(item);
@@ -456,7 +466,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('button, 
     return;
   }
   // as in the game, not by the alphabet
-  const order = [...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`), ...Object.keys({ ...CHAT, ...TEETH_LINES }).map((id) => `friends/ru_${id}.wav`)];
+  const order = [...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`), ...Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES }).map((id) => `friends/ru_${id}.wav`)];
   list.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
   words = GROUPS.flatMap(([topic, title, hint = '']) => list.filter((w) => w.path.split('/')[0] === topic).map((w) => ({ ...w, topic, title, hint: [w.hint, hint].filter(Boolean).join(' · ') })));
   buildList();

@@ -33,7 +33,9 @@ const T = {
     bubbles:   { ru: 'Пузырики',  en: 'Bubbles', tint: '#b3e8ff' },
     coloring:  { ru: 'Раскраска', en: 'Coloring', tint: '#c9f5a5' },
     drawing:   { ru: 'Рисовалка', en: 'Drawing', tint: '#b9d4ff' },
-    memory:    { ru: 'Найди пару', en: 'Pairs', tint: '#aef0c3' },
+    find:      { ru: 'Найди!',    en: 'Find it!',  icon: () => findIcon(),             tint: '#aef0c3' },
+    pages:     { ru: 'Картинки',  en: 'Pictures', icon: () => pagesIcon(), tint: '#ffe1a0' },
+    fashion:   { ru: 'Модница',   en: 'Dress up',  icon: () => fashionIcon(),          tint: '#ffc4e1' },
     puzzle:    { ru: 'Пазл',      en: 'Puzzle', tint: '#d4c3ff' },
     feeding:   { ru: 'Покорми!',  en: 'Feed me!', tint: '#ffd2a8' },
     maker:     { ru: 'Мой монстрик', en: 'My monster', icon: () => monsterSVG(myMonster()),   tint: '#d9ccff' },
@@ -50,13 +52,13 @@ const WORLDS = [
   { id: 'monsters', ru: 'Монстрики', en: 'Monsters', icon: () => monsterSVG(CHOIR_MONSTER), tint: '#cdbcff',
     games: ['maker', 'choir', 'yum', 'chat', 'teeth'] },
   { id: 'play',  ru: 'Играть',   en: 'Play', tint: '#ffb3cd',
-    games: ['peekaboo', 'bubbles', 'feeding', 'rides', 'memory', 'puzzle'] },
+    games: ['peekaboo', 'bubbles', 'feeding', 'rides', 'find', 'puzzle'] },
   { id: 'art',   ru: 'Рисовать', en: 'Draw', tint: '#bdf0a0',
-    games: ['coloring', 'drawing', 'colors', 'shapes'] },
+    games: ['coloring', 'pages', 'drawing', 'fashion'] },
   { id: 'words', ru: 'Слова',    en: 'Words', tint: '#ffd394',
     games: ['animals', 'family', 'fruits', 'food', 'toys', 'transport'] },
   { id: 'learn', ru: 'Учиться',  en: 'Learn', tint: '#a6d8ff',
-    games: ['letters', 'numbers', 'weather', 'emotions'] },
+    games: ['letters', 'numbers', 'colors', 'shapes', 'weather', 'emotions'] },
 ];
 // a game added to T.games but not to a world must still be reachable
 Object.keys(T.games).filter((g) => !WORLDS.some((w) => w.games.includes(g)))
@@ -577,7 +579,7 @@ function sizeTiles(box, n, H, ratio) {
   applyTiles(box, fitTiles(n, box.parentElement.clientWidth, H, ratio));
 }
 
-/* a fixed set of tiles filling the screen (doors, memory cards) */
+/* a fixed set of tiles filling the screen (doors, cards) */
 function tileScreen(cls, n, ratio) {
   const wrap = el('div', 'fill');
   const box = el('div', 'tiles ' + cls);
@@ -989,7 +991,9 @@ const RENDERERS = {
   bubbles: renderBubbles,
   coloring: renderColoring,
   drawing: renderDrawing,
-  memory: renderMemory,
+  find: renderFind,
+  pages: renderPages,
+  fashion: renderFashion,
   puzzle: renderPuzzle,
   feeding: renderFeeding,
   maker: renderMaker,
@@ -1063,8 +1067,8 @@ function armIdle() {
   idleTimer = setTimeout(() => {
     const busy = document.hidden || !document.getElementById('bigOverlay').hidden || document.querySelector('.parent-overlay, .dragging');
     const things = $screen.querySelectorAll('.tile:not(.open):not(.matched), .yum-candy, .puzzle-spot, .choir-m:not(.singing), .maker-pet, .yum-pet');
-    const thing = (idleHint && idleHint()) || things[Math.floor(Math.random() * things.length)];
-    if (!busy && thing) replay(thing, 'nudge');
+    const thing = !busy && ((idleHint && idleHint()) || things[Math.floor(Math.random() * things.length)]); // a hint may speak: not while a grown-up is reading
+    if (thing) replay(thing, 'nudge');
     armIdle();
   }, IDLE_MS);
 }
@@ -1168,7 +1172,9 @@ function allAssetUrls() {
     CANDY_COLORS.forEach((c) => urls.push(`assets/monsters/${l}_want_${c}.wav`));
     Object.keys(LINES).forEach((line) => urls.push(`assets/monsters/${l}_${line}.wav`));
     Object.keys(REACTIONS).forEach((id) => urls.push(`assets/reactions/${l}_${id}.wav`));
-    Object.keys({ ...CHAT, ...TEETH_LINES }).forEach((id) => urls.push(`assets/friends/${l}_${id}.wav`));
+    Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES }).forEach((id) => urls.push(`assets/friends/${l}_${id}.wav`));
+    Object.values(FIND).forEach((group) => Object.keys(group).forEach((key) => urls.push(`assets/find/${l}_${key}.wav`)));
+    PAGE_WORDS.forEach((id) => urls.push(`assets/pages/${l}_${id}.wav`));
   });
   DATA.family.forEach((p) => urls.push(`assets/family/${p.key}.wav`, `assets/family/${p.key}.png`, `assets/family/${p.key}.jpeg`));
   if (MANIFEST) {

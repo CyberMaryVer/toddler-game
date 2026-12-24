@@ -20,19 +20,25 @@ const friendVoices = (ids) => ids.map((id) => `assets/friends/${state.lang}_${id
 /* The mouth follows the voice itself: it opens with the first sound (which may come later than the tap)
    and shuts in the pauses. */
 function moveLips(pet, talks) {
-  const lips = pet.querySelector('.m-sing');
   let wide = 0, heardAt = 0;
+  const shape = (to) => pet.querySelectorAll('.m-sing').forEach((lips) => { lips.style.transform = to; }); // asked for anew: a mouth can be exchanged while it speaks
   const frame = (now) => {
     const on = pet.isConnected && talks(), loud = on ? voiceLoudness() : 0;
     if (loud > 0.12) heardAt = now;
     const open = heardAt && now - heardAt < 140; // not between two syllables
     pet.classList.toggle('speaks', !!(on && open));
-    if (!on) { lips.style.transform = ''; return; }
+    if (!on) { shape(''); return; }
     wide += (Math.min(1, loud * 1.5) - wide) * 0.45;
-    lips.style.transform = `scale(0.94, ${(0.25 + 0.75 * wide).toFixed(2)})`;
+    shape(`scale(0.94, ${(0.25 + 0.75 * wide).toFixed(2)})`);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/* the voice that has just begun belongs to this one */
+function lipsFollow(pet) {
+  const turn = voiceTurn, from = Date.now();
+  moveLips(pet, () => turn === voiceTurn && Date.now() - from < 8000);
 }
 
 /* ---------- arms: both hang from the shoulders, so they can wave, hug and clap ---------- */
