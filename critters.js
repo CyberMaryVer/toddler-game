@@ -4,9 +4,6 @@
 'use strict';
 
 /* ---------- animals ---------- */
-/* eyes squeezed shut with pleasure (.joy on any parent) */
-const joyAt = (list) => list.map(([x, y, r]) =>
-  `<path d="M${x - r * 0.9} ${y + r * 0.4} Q${x} ${y - r} ${x + r * 0.9} ${y + r * 0.4}"/>`).join('');
 const whiskers = `<path d="M40 138 L6 130 M40 148 L6 152 M160 138 L194 130 M160 148 L194 152" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
 const muzzle = (fill, rx = 44, ry = 34) => `<ellipse cx="100" cy="150" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
 const nose = (fill) => `<path d="M86 122 Q100 114 114 122 Q112 136 100 138 Q88 136 86 122 Z" fill="${fill}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
@@ -14,7 +11,8 @@ const catMouth = `<path d="M100 138 V146 M78 148 Q89 162 100 146 Q111 162 122 14
 const wideMouth = (y) => `<path d="M66 ${y} Q100 ${y + 30} 134 ${y}" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`;
 const openMouth = (y = 160) => `<ellipse cx="100" cy="${y}" rx="26" ry="24" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="100" cy="${y + 13}" rx="15" ry="8" fill="#ff7d9c"/>`;
 
-/* back = behind the body, face = over the body and under the eyes, front = over the eyes */
+/* back = behind the body, face = over the body and under the eyes, front = over the eyes;
+   lips = where the mouth is, if not in the usual place (x y scale) */
 const CRITTERS = {
   cow: { color: '#ffffff', dark: '#8d8399', belly: 0,
     back: `<path d="M62 54 Q38 44 42 14 Q60 18 84 44 Z M138 54 Q162 44 158 14 Q140 18 116 44 Z" fill="#ffe3a3" stroke="#8d8399" stroke-width="5" stroke-linejoin="round"/>
@@ -37,7 +35,7 @@ const CRITTERS = {
     front: `<path d="M58 52 Q14 44 6 92 Q4 132 30 130 Q48 124 46 92 Q48 70 62 58 Z M142 52 Q186 44 194 92 Q196 132 170 130 Q152 124 154 92 Q152 70 138 58 Z" fill="#8a5429" stroke="#5c3518" stroke-width="5" stroke-linejoin="round"/>
       ${muzzle('#fff3e0')}${nose('#3b2c3a')}`,
     mouth: `<path d="M90 152 h20 v14 q-10 14 -20 0 z" fill="#ff7d9c" stroke="${INK}" stroke-width="4"/>${catMouth}`, open: openMouth() },
-  frog: { color: '#7ccf4c', dark: '#3f8a2a', eyes: [[58, 44, 22], [142, 44, 22]],
+  frog: { color: '#7ccf4c', dark: '#3f8a2a', lips: '100 136 1.15', eyes: [[58, 44, 22], [142, 44, 22]],
     back: `<g fill="#7ccf4c" stroke="#3f8a2a" stroke-width="6"><circle cx="58" cy="46" r="34"/><circle cx="142" cy="46" r="34"/></g>`,
     face: `<ellipse cx="100" cy="160" rx="52" ry="32" fill="#d9f5b8"/><circle cx="90" cy="98" r="3.5" fill="#3f8a2a"/><circle cx="110" cy="98" r="3.5" fill="#3f8a2a"/>`,
     front: '', mouth: `<path d="M44 116 Q100 164 156 116" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`, open: `<ellipse cx="100" cy="138" rx="38" ry="27" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="100" cy="153" rx="22" ry="9" fill="#ff7d9c"/>` },
@@ -45,7 +43,7 @@ const CRITTERS = {
     back: `<g stroke="#6b4428" stroke-width="6"><circle cx="22" cy="98" r="25" fill="#a5714a"/><circle cx="178" cy="98" r="25" fill="#a5714a"/></g><circle cx="20" cy="98" r="12" fill="#ffd9b0"/><circle cx="180" cy="98" r="12" fill="#ffd9b0"/><path d="M84 46 Q82 20 100 12 Q98 26 112 22 Q108 34 116 46 Z" fill="#6b4428"/>`,
     face: `<path d="M100 82 C78 62 44 74 44 106 C44 124 52 130 50 146 C50 176 76 188 100 188 C124 188 150 176 150 146 C148 130 156 124 156 106 C156 74 122 62 100 82 Z" fill="#ffd9b0"/>`,
     front: `<circle cx="93" cy="130" r="3.5" fill="#6b4428"/><circle cx="107" cy="130" r="3.5" fill="#6b4428"/>`, mouth: wideMouth(146), open: openMouth(160) },
-  elephant: { color: '#8fb8e6', dark: '#4f79ad', eyes: [[66, 90, 17], [134, 90, 17]],
+  elephant: { color: '#8fb8e6', dark: '#4f79ad', lips: '74 162 .72', eyes: [[66, 90, 17], [134, 90, 17]],
     back: `<path d="M46 62 C4 30 -14 74 -2 112 C6 140 32 142 44 122 Z M154 62 C196 30 214 74 202 112 C194 140 168 142 156 122 Z" fill="#8fb8e6" stroke="#4f79ad" stroke-width="6" stroke-linejoin="round"/><path d="M36 74 C12 60 4 84 12 106 C18 122 30 122 38 112 Z M164 74 C188 60 196 84 188 106 C182 122 170 122 162 112 Z" fill="#ffc2dc"/>`,
     face: '',
     front: `<path d="M106 112 C104 140 116 156 136 154 C152 152 157 140 153 128" fill="none" stroke="#4f79ad" stroke-width="33" stroke-linecap="round"/><path d="M106 112 C104 140 116 156 136 154 C152 152 157 140 153 128" fill="none" stroke="#a5c8ee" stroke-width="22" stroke-linecap="round"/><path d="M97 124 q9 4 17 -1 M101 139 q10 0 15 -8" fill="none" stroke="#4f79ad" stroke-width="4" stroke-linecap="round"/>`,
@@ -58,7 +56,7 @@ const CRITTERS = {
     back: `<path d="M62 60 C34 40 34 -22 56 -22 C80 -22 90 20 88 52 Z M138 60 C166 40 166 -22 144 -22 C120 -22 110 20 112 52 Z" fill="#f6f0fa" stroke="#9d8fb3" stroke-width="6" stroke-linejoin="round"/><path d="M62 40 C50 20 50 -8 58 -8 C70 -6 76 20 76 42 Z M138 40 C150 20 150 -8 142 -8 C130 -6 124 20 124 42 Z" fill="#ffc2dc"/>`,
     face: '', front: `${muzzle('#ffffff')}${whiskers}<path d="M90 124 Q100 118 110 124 Q108 134 100 136 Q92 134 90 124 Z" fill="#ff7d9c" stroke="${INK}" stroke-width="4"/>`,
     mouth: `<path d="M90 152 h20 v15 h-20 z M100 152 v15" fill="#fff" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>${catMouth}`, open: openMouth() },
-  bee: { color: '#ffd23e', dark: '#a87a00',
+  bee: { color: '#ffd23e', dark: '#a87a00', lips: '100 131 .8',
     back: `<g fill="#d8f1ff" stroke="#7fb4d6" stroke-width="5"><ellipse cx="28" cy="70" rx="40" ry="26" transform="rotate(28 28 70)"/><ellipse cx="172" cy="70" rx="40" ry="26" transform="rotate(-28 172 70)"/></g><path d="M80 50 Q76 20 58 8 M120 50 Q124 20 142 8" fill="none" stroke="#5a4326" stroke-width="7" stroke-linecap="round"/><circle cx="56" cy="4" r="11" fill="#5a4326"/><circle cx="144" cy="4" r="11" fill="#5a4326"/>`,
     face: `<path d="M27 146 Q100 176 173 146 Q168 166 156 178 Q100 200 44 178 Q32 166 27 146 Z" fill="#5a4326"/>`,
     front: '', mouth: wideMouth(118), open: `<ellipse cx="100" cy="134" rx="24" ry="20" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="100" cy="144" rx="13" ry="7" fill="#ff7d9c"/>` },
@@ -67,15 +65,14 @@ const CRITTERS = {
 function critterSVG(key) {
   const c = CRITTERS[key];
   const eyes = c.eyes || [[70, 94, 19], [130, 94, 19]];
-  return `<svg class="monster critter" viewBox="-6 -26 212 246" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  return `<svg class="monster critter" viewBox="-6 -26 212 246" ${faceData(eyes, c.lips || '100 162 .9')} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <ellipse cx="66" cy="203" rx="25" ry="12" fill="${c.dark}"/><ellipse cx="134" cy="203" rx="25" ry="12" fill="${c.dark}"/>
     <path d="M50 134 Q10 136 8 172 M150 134 Q190 136 192 172" fill="none" stroke="${c.dark}" stroke-width="17" stroke-linecap="round"/>
     ${c.back}
     <path d="${MONSTER_BODIES[0]}" fill="${c.color}" stroke="${c.dark}" stroke-width="6" stroke-linejoin="round"/>
     ${c.face}
     <g fill="#ff4f7b" opacity=".35"><circle cx="46" cy="126" r="10"/><circle cx="154" cy="126" r="10"/></g>
-    <g class="m-eyes">${eyes.map((e) => monsterEye(...e)).join('')}</g>
-    <g class="m-joy" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round">${joyAt(eyes)}</g>
+    <g class="m-eyes">${drawEyes(eyes)}</g>
     ${c.front}
     <g class="m-mouth">${c.mouth}</g><g class="m-sing">${c.open}</g></svg>`;
 }
@@ -133,7 +130,7 @@ const PICS = {
       belly: 'M68 122 C68 100 132 100 132 122 C132 136 120 144 100 144 C80 144 68 136 68 122 Z',
     }, face: () => { // the child's own eyes and mouth
       const m = myMonster();
-      return `<g transform="translate(36 -7) scale(.64)">${MONSTER_EYES[m.eyes]()}<g class="m-mouth">${MONSTER_MOUTHS[m.mouth]}</g><g class="m-sing">${MONSTER_SING}</g></g>`;
+      return `<g transform="translate(36 -7) scale(.64)">${drawEyes(MONSTER_EYES[m.eyes])}<g class="m-mouth">${MONSTER_MOUTHS[m.mouth]}</g><g class="m-sing">${MONSTER_SING}</g></g>`;
     } },
   cat: { sound: 'cat',
     regions: {
@@ -206,7 +203,7 @@ const sleeperSVG = (color) => `<svg viewBox="0 0 200 200" aria-hidden="true">
 function svgImage(svg, w, h) {
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    svg.replace(/<g class="(?:m-sing|m-joy)"[^>]*>[\s\S]*?<\/g>/g, '').replace('<svg ', `<svg width="${w}" height="${h}" `));
+    svg.replace(/<g class="m-sing">[\s\S]*?<\/g>/g, '').replace('<svg ', `<svg width="${w}" height="${h}" `));
   return img;
 }
 /* square jigsaw picture: somebody on a meadow. The live copy sits at left 10%, top 3.33%, 80% x 93.33% */

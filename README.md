@@ -36,15 +36,15 @@ can't leave the game.
 | ⭐ Фигуры / Shapes | shape pops up big + name spoken | EN/RU (toggle) |
 | ⛅ Погода, 🍎 Фрукты, 🧸 Игрушки, 🚗 Транспорт, 🥣 Еда, 😊 Эмоции | picture card — the word is spoken, picture pops up big | EN/RU (toggle) |
 | 👾 Мой монстрик / My monster | poke the horns, eyes, mouth or tummy (or the buttons) — the monster changes; it is remembered and sings in the choir | no words needed |
-| 🎵 Песенки / Sing! | six monsters are six notes: hold to sing, several fingers at once; 🎵 plays a tune | no words needed |
-| 🍬 Ням-ням / Yum-yum | the monster asks for a candy of its own colour; any other candy just says its colour | EN/RU |
+| 🎵 Песенки / Sing! | six monsters are six notes: hold to sing, several fingers at once. The six pictures play songs: 🎂 Happy Birthday, 🌧️ Rain, Rain, Go Away, 🚌 The Wheels on the Bus, ⭐ Twinkle, Twinkle, Little Star, 🐑 Mary Had a Little Lamb, ❤️ Ode to Joy; the same picture again stops the song | no words needed |
+| 🍬 Ням-ням / Yum-yum | the monster asks for a candy of its own colour; any other candy says its colour and gets a funny “not that one” face. Every candy is met with another face, movement and sound (`moods.js`) | EN/RU |
 | 🚪 Ку-ку! / Peekaboo | somebody hides in a gift, a bush, an egg, behind a door: tap — “peekaboo!” — and family, an animal or the child's own monster pops out and speaks. Found friends stay; when all are found they hop and hide again | RU voices / animal sounds |
 | 🫧 Пузырики / Bubbles | the child's monster blows bubbles; pop them (a sliding hand works too), one carries an animal that says its sound and hops away; a tap on empty sky makes a new bubble | animal sounds |
 | 🖍️ Раскраска / Coloring | six pictures; paint spreads from the finger; when every part is coloured the picture comes alive. The sponge wipes, a second tap on it brings the picture back | color names EN/RU |
-| ✏️ Рисовалка / Drawing | fat brush, rainbow brush and stamps inside a hand outline; the hand button makes the painted hand wave and say hello; sponge as in Coloring | color names EN/RU |
+| ✏️ Рисовалка / Drawing | fat brush, rainbow brush and stamps inside a hand outline; the hand button makes the hand wave and say hello. When the whole hand is painted, its fingers get faces and sing “Finger Family”. Sponge as in Coloring | color names EN/RU |
 | 🃏 Найди пару / Memory | cards are sleeping monsters; the first card stays open and waits for its friend. 2 pairs twice, then 3 (4 on a tablet) | EN/RU |
-| 🧩 Пазл / Puzzle | jigsaw pieces with a magnet: drag, or tap twice. Every second puzzle is a friend that comes alive; the others are photos. 2, 2, 4, 4 pieces (2, 4, 4, 6 on a tablet) | EN/RU |
-| 🍽️ Покорми! / Feed me! | tap or drag any food: the animal opens its mouth, crunches, slurps or makes a sour face, and gets rounder. The thought bubble shows its favourite; after five bites it says thank you | EN/RU |
+| 🧩 Пазл / Puzzle | an animal or a monster in 2, 2, 4, 4 pieces with a magnet: drag, or tap twice. The finished friend comes alive and brings a present. A tap opens the box: a toy, a guest, a monster, a singing picture or a swarm of things to catch — 41 surprises, none comes back until all have been there (`gifts.js`) | EN/RU |
+| 🍽️ Покорми! / Feed me! | tap or drag any food: the animal opens its mouth, chews or slurps, shows how it was (sour, hot, delicious, a hiccup, a sneeze…) and gets rounder; a poke tickles it. The thought bubble shows its favourite; after five bites it says thank you | EN/RU |
 
 Peekaboo, Bubbles and Coloring need **no new assets** — they reuse the family
 photos/voices, animal photos/sounds and color voices. Great for flights: they
@@ -80,6 +80,7 @@ automatically, one file at a time is fine.
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
 | `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 54 |
 | `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says; `…_thanks.wav`, `…_hello.wav` — the fed animal and the painted hand | 18 |
+| `assets/reactions/` | `en_<mood>.wav`, `ru_<mood>.wav` — how the monsters and animals react (“Mmm!”, “Achoo!”). Silent placeholders: until they are recorded, the game makes a wordless sound of its own | 40 |
 
 ### Family — your recordings
 
@@ -87,6 +88,22 @@ Copy your already-recorded WAVs into `assets/family/` with these names:
 `mommy.wav, daddy.wav, arseniy.wav, kirill.wav, ulyana.wav, sophia.wav,
 granny.wav, granddad.wav` — and photos as `<same name>.jpeg` (square crop works
 best; a `.jpg` file must be renamed to `.jpeg`).
+
+### The words in your own voice
+
+`node utilities/family-editor/server.js`, then open
+<http://localhost:3042/record.html> and allow the microphone. The page shows the
+Russian words one by one, hears where each word begins and ends, trims it, evens
+out the loudness and goes on to the next. You can stop and continue at any time.
+
+- The recordings go to `my-voice/` (same paths as in `assets/`). The folder is
+  git-ignored, so it is never on GitHub. `deploy.sh` takes it to the Google Cloud
+  copy together with `assets/family/`; anyone who knows that address can open them.
+- On this computer the game at <http://localhost:3042/toddler-game/> uses them at once.
+- For a phone with the GitHub copy: "Файл для телефона" on the page saves `family-pack-<date>.json` (words +
+  family photos and voices; send the newest one); in the game hold the gear for a second and choose
+  «Загрузить семейный пак». It works offline from then on.
+- A word without a recording keeps the built-in voice; a reaction without one keeps its wordless sound.
 
 ### Sound format
 
@@ -107,12 +124,15 @@ your real assets are safe.
 - `index.html` — open this to play
 - `data.js` — all words, names, colors, animals (edit here to add/change content;
   a new fruit, toy or food shows its emoji until it gets a drawing in `things.js`)
-- `monsters.js` — monster drawings (SVG) and the three monster games
+- `monsters.js` — monster drawings (SVG), the three monster games and the tunes
 - `critters.js` — the other drawings (animals, hiding places, colouring pages, jigsaw outline) and small shared helpers
 - `things.js` — fruits, toys and food in the same style (`thingSVG(key)`; `thingSVG(key, false)` is the same food without a face, for the feeding game)
 - `icons.js` — `PEN`, the brushes all drawings share, and the pictures of the menu: every game, the tabs and the buttons (`iconSVG(id)`), same style as the monsters
+- `moods.js` — faces, movements and sounds of the reactions, the small flying things
+- `gifts.js` — the present after a puzzle and everything that can be in it
 - `play.js` — peekaboo, bubbles, feeding, pairs, puzzle, colouring, drawing
 - `app.js` — everything else: layout, menu, word games
 - `styles.css` — looks
+- `utilities/family-editor/record.html`, `record.js` — the page that records the words in your own voice
 - `tools/generate_placeholders.py` — placeholder/description generator
 - `tools/generate_voices.py` — records missing voices with the macOS `say` command

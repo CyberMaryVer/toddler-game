@@ -79,7 +79,8 @@ const el = (tag, cls, html) => {
 const pad2 = (n) => String(n).padStart(2, '0');
 
 /* (re)start a one-shot CSS animation class; a leftover one would mask it */
-const ONE_SHOT = ['pop-anim', 'nudge', 'm-hop', 'm-enter', 'm-nope', 'm-chew', 'boing', 'm-sour', 'giggle'];
+const ONE_SHOT = ['pop-anim', 'nudge', 'm-hop', 'm-enter', 'm-nope', 'm-chew', 'boing', 'm-sour', 'giggle',
+  'm-sway', 'm-beats', 'm-hops', 'm-dance', 'm-lean', 'm-puffs', 'm-shake', 'm-hic', 'm-sneeze', 'm-burp', 'm-full', 'm-tilt', 'm-brr'];
 function replay(node, cls) {
   node.classList.remove(...ONE_SHOT);
   void node.offsetWidth;
@@ -133,18 +134,27 @@ let currentAudio = null;
 let voiceTurn = 0; // whose turn it is to speak; stale play() results are ignored
 function stopAllSound() {
   voiceTurn++;
+  humming.forEach((v) => v.stop());
+  humming.clear();
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
 /* Play the recorded file; if it is still the silent placeholder (or broken/not
-   ready), speak `ttsText` with the device voice instead. */
+   ready), speak `ttsText` with the device voice instead (or call it, if it is a function). */
 function playVoice(src, ttsText, ttsLang) {
   stopAllSound();
-  const a = getAudio(src);
-  
-  if (broken.has(src) || a.error) {
-    speak(ttsText, ttsLang);
+  const own = ownVoice.get(src);
+  const a = getAudio(own || src);
+  const spare = () => { if (typeof ttsText === 'function') ttsText(); else speak(ttsText, ttsLang); };
+  const failed = () => {
+    if (!own) { spare(); return; }
+    ownVoice.delete(src); // the parent's recording is gone: back to the built-in voice
+    playVoice(src, ttsText, ttsLang);
+  };
+
+  if (broken.has(own || src) || a.error) {
+    failed();
     return;
   }
 
@@ -155,13 +165,13 @@ function playVoice(src, ttsText, ttsLang) {
     if (turn === voiceTurn && isFinite(a.duration) && a.duration < 0.15) {
       a.pause();
       currentAudio = null;
-      speak(ttsText, ttsLang);
+      spare();
     }
   }).catch(() => {
     // play() also rejects when a newer sound interrupts it — then stay silent
     if (turn !== voiceTurn) return;
     currentAudio = null; // a broken file must not look like one that is still playing
-    speak(ttsText, ttsLang);
+    if (a.error) failed(); else spare();
   });
 }
 
@@ -790,9 +800,11 @@ function renderVocab(topic) {
 /* ---------- family pack: private photos & voices imported locally ----------
    The public build ships no family media. A parent exports family-pack.json
    from the editor and imports it here (parent panel); files live in the
-   browser's IndexedDB — offline-capable, never on a server. */
+   browser's IndexedDB — offline-capable, never on a server. The pack also
+   carries the words recorded in the parent's own voice (voice/<path in assets>). */
 
 const familyStore = new Map(); // filename -> object URL
+const ownVoice = new Map(); // assets/<path> of a built-in word -> the parent's recording of it
 
 function familyDb() {
   return new Promise((resolve, reject) => {
@@ -810,9 +822,20 @@ async function loadFamilyPack() {
     const keysRq = store.getAllKeys();
     const valsRq = store.getAll();
     await new Promise((resolve, reject) => { valsRq.onsuccess = resolve; valsRq.onerror = reject; });
-    keysRq.result.forEach((k, i) => familyStore.set(k, URL.createObjectURL(valsRq.result[i])));
+    ownVoice.clear();
+    keysRq.result.forEach((k, i) => {
+      const url = URL.createObjectURL(valsRq.result[i]);
+      if (k.startsWith('voice/')) ownVoice.set('assets/' + k.slice(6), url);
+      else familyStore.set(k, url);
+    });
     if (familyStore.size && state.screen === 'family') render();
   } catch (e) { /* no pack yet */ }
+  if (location.hostname.endsWith('github.io')) return; // the public copy has no recordings
+  try { // the editor's computer and the Google Cloud copy have the recordings themselves
+    for (const w of await (await fetch('/words')).json()) {
+      if (w.done) ownVoice.set('assets/' + w.path, `my-voice/${w.path}?v=${w.done}`);
+    }
+  } catch (e) { /* a plain file server, or offline: the pack stays in use */ }
 }
 
 async function importFamilyPack(file) {
@@ -825,16 +848,28 @@ async function importFamilyPack(file) {
     const buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     const type = name.endsWith('.wav') ? 'audio/wav' : name.endsWith('.png') ? 'image/png' : 'image/jpeg';
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction('family', 'readwrite');
-      tx.objectStore('family').put(new Blob([buf], { type }), name);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
+    await inFamilyStore(db, (store) => store.put(new Blob([buf], { type }), name));
+  }
+  if (data.version >= 2) { // a word deleted on the recording page goes back to the built-in voice here too
+    await inFamilyStore(db, (store) => {
+      store.getAllKeys().onsuccess = (e) => e.target.result
+        .filter((k) => k.startsWith('voice/') && !data.files[k]).forEach((k) => store.delete(k));
     });
   }
-  localStorage.setItem('tg-family-pack', new Date().toISOString().slice(0, 10) + ' · ' + names.length);
+  const words = names.filter((n) => n.startsWith('voice/')).length;
+  const what = state.lang === 'ru' ? `семья: ${names.length - words}, слова: ${words}` : `family: ${names.length - words}, words: ${words}`;
+  localStorage.setItem('tg-family-pack', new Date().toISOString().slice(0, 10) + ' · ' + what);
   await loadFamilyPack();
-  return names.length;
+  return what;
+}
+
+function inFamilyStore(db, work) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('family', 'readwrite');
+    work(tx.objectStore('family'));
+    tx.oncomplete = resolve;
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('storage is full'));
+  });
 }
 
 /* family asset resolver: imported pack first, server file as fallback */
@@ -1037,7 +1072,8 @@ function allAssetUrls() {
     Object.keys(T.games).forEach((id) => urls.push(`assets/ui/${l}_${id}.wav`));
     WORLDS.forEach((w) => urls.push(`assets/ui/${l}_world_${w.id}.wav`));
     CANDY_COLORS.forEach((c) => urls.push(`assets/monsters/${l}_want_${c}.wav`));
-    ['yum', 'thanks', 'hello'].forEach((line) => urls.push(`assets/monsters/${l}_${line}.wav`));
+    Object.keys(LINES).forEach((line) => urls.push(`assets/monsters/${l}_${line}.wav`));
+    Object.keys(REACTIONS).forEach((id) => urls.push(`assets/reactions/${l}_${id}.wav`));
   });
   DATA.family.forEach((p) => urls.push(`assets/family/${p.key}.wav`, `assets/family/${p.key}.png`, `assets/family/${p.key}.jpeg`));
   if (MANIFEST) {
@@ -1045,6 +1081,7 @@ function allAssetUrls() {
       for (const files of Object.values(items)) files.forEach((f) => urls.push(`assets/${cat}/${f}`));
     }
   }
+  ownVoice.forEach((url) => { if (!url.startsWith('blob:')) urls.push(url); }); // the parent's recordings on this server
   return [...new Set(urls)];
 }
 
@@ -1149,7 +1186,7 @@ function openParentPanel() {
   const famPack = localStorage.getItem('tg-family-pack');
   famStatus.textContent = famPack
     ? '✅ ' + famPack
-    : (state.lang === 'ru' ? 'Файл family-pack.json — из редактора' : 'family-pack.json — exported from the editor');
+    : (state.lang === 'ru' ? 'Файл family-pack….json — из редактора' : 'family-pack….json — exported from the editor');
   famBtn.addEventListener('click', () => {
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -1158,8 +1195,7 @@ function openParentPanel() {
       if (!inp.files || !inp.files[0]) return;
       try {
         famStatus.textContent = '⏳…';
-        const n = await importFamilyPack(inp.files[0]);
-        famStatus.textContent = (state.lang === 'ru' ? `✅ Семья загружена: ${n} файлов` : `✅ Family loaded: ${n} files`);
+        famStatus.textContent = (state.lang === 'ru' ? '✅ Загружено: ' : '✅ Loaded: ') + await importFamilyPack(inp.files[0]);
       } catch (e) {
         famStatus.textContent = '❌ ' + e.message;
       }

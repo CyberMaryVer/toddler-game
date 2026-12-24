@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Запись слов · Игралочка</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f25c54'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='4' width='6' height='9' rx='3' fill='%23fff'/%3E%3Cpath d='M6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20'/%3E%3C/g%3E%3C/svg%3E">
+  <style>
+    :root { --ink: #3b3550; --soft: #7a7391; --line: #ead9c2; --red: #f25c54; --green: #2f9e57; --paper: #fff; }
+    * { box-sizing: border-box; margin: 0; }
+    [hidden] { display: none !important; }
+    body { background: #ffefdb; color: var(--ink); font: 500 17px/1.45 ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif; min-height: 100vh; }
+    button, .btn { font: inherit; font-weight: 700; color: var(--ink); background: var(--paper); border: 0; border-radius: 16px; padding: 12px 20px; box-shadow: 0 3px 0 var(--line); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+    button:active, .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+    button:disabled, .btn[aria-disabled=true] { opacity: .4; pointer-events: none; }
+    :focus-visible { outline: 3px solid #2f9bff; outline-offset: 2px; }
+    svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+    header { display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; padding: 16px 24px; }
+    header h1 { font-size: 24px; }
+    header a.back { color: var(--soft); text-decoration: none; }
+    .total { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+    .bar { flex: 1; height: 12px; border-radius: 6px; background: #f6dfc1; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: #43c06b; transition: width .3s; }
+
+    main { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(340px, 480px); gap: 22px; padding: 4px 24px 32px; align-items: start; }
+    #stage { position: sticky; top: 16px; background: var(--paper); border-radius: 32px; box-shadow: 0 6px 0 var(--line); padding: 24px 28px 26px; text-align: center; }
+    #group { color: var(--soft); min-height: 1.45em; }
+    #picture { height: clamp(120px, 26vh, 230px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; margin: 8px 0; }
+    #picture svg { height: 100%; width: auto; max-width: 100%; }
+    .m-sing, .moody .m-eyes, .moody .m-mouth { display: none; }
+    #picture img { max-height: 100%; max-width: 100%; border-radius: 18px; }
+    #picture .sign { font-size: clamp(100px, 22vh, 190px); line-height: 1; font-weight: 800; }
+    #picture .swatch { height: 86%; aspect-ratio: 1; border-radius: 50%; border: 4px solid rgba(59, 53, 80, .16); }
+    #word { font-size: clamp(38px, 5vw, 62px); font-weight: 800; line-height: 1.12; overflow-wrap: anywhere; }
+    #hint { color: var(--soft); min-height: 1.45em; margin-top: 4px; }
+    #meter { height: 16px; border-radius: 8px; background: #f3ebe0; overflow: hidden; margin: 16px auto 10px; max-width: 440px; }
+    #meter i { display: block; height: 100%; width: 100%; border-radius: 8px; background: #c9bfae; transform: scaleX(0); transform-origin: left; }
+    [data-mode=wait] #meter i { background: #2f9bff; }
+    [data-mode=hear] #meter i { background: #43c06b; }
+    #status { font-size: 20px; font-weight: 700; min-height: 2.9em; display: grid; place-items: center; text-wrap: balance; }
+    #status.bad { color: #c4372f; }
+    [data-mode=wait] #status { color: #1f7fdc; }
+    [data-mode=hear] #status, #status.good { color: var(--green); }
+    .keys { display: flex; justify-content: center; gap: 12px; margin: 8px 0 18px; }
+    .keys button { background: #fbf4ea; }
+    #stage #main { background: var(--red); color: #fff; font-size: 21px; padding: 16px 30px; min-width: 190px; border-radius: 22px; box-shadow: 0 4px 0 #c4372f; }
+    .small { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px 14px; font-size: 15px; }
+    .small button { padding: 8px 14px; border-radius: 12px; background: #fbf4ea; box-shadow: none; }
+    .small label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+    .small input { width: 19px; height: 19px; accent-color: var(--red); }
+    #micName { color: var(--soft); font-size: 14px; margin-top: 14px; min-height: 1.45em; }
+    #micName.bad { color: #c4372f; }
+    kbd { font: inherit; font-size: 13px; background: #f3ebe0; border-radius: 6px; padding: 1px 7px; }
+
+    #side > * + *, .topic + .topic { margin-top: 14px; }
+    details, .topic { background: var(--paper); border-radius: 22px; box-shadow: 0 4px 0 var(--line); padding: 14px 18px; }
+    summary { cursor: pointer; font-weight: 700; }
+    details ul, details ol { padding-left: 1.3em; margin-top: 8px; font-size: 16px; }
+    details li + li { margin-top: 5px; }
+    .topic h2 { font-size: 17px; display: flex; justify-content: space-between; margin-bottom: 9px; }
+    .topic h2 span { color: var(--soft); font-weight: 600; }
+    .topic.all h2 span { color: var(--green); }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chips button { font-size: 15px; font-weight: 600; padding: 5px 12px; border-radius: 11px; background: #f6f0e7; box-shadow: none; }
+    .chips button.done { background: #d6f3df; color: #1d6b3a; }
+    .chips button.now { outline: 3px solid var(--red); }
+    @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding-inline: 14px; } #stage { position: static; padding-inline: 16px; } .keys { flex-wrap: wrap; } #main { order: -1; flex-basis: 100%; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="back" href="./">← В редактор</a>
+    <h1>Запись слов</h1>
+    <div class="total"><span id="count"></span><div class="bar"><i id="bar"></i></div></div>
+    <a class="btn" id="pack" href="/family-pack.json" download aria-disabled="true">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Файл для телефона</a>
+  </header>
+  <main>
+    <section id="stage" data-mode="idle">
+      <div id="group"></div>
+      <div id="picture"></div>
+      <div id="word"></div>
+      <div id="hint"></div>
+      <div id="meter" aria-hidden="true"><i id="level"></i></div>
+      <p id="status" role="status"></p>
+      <div class="keys">
+        <button id="prev" title="Стрелка влево"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Назад</button>
+        <button id="main" title="Пробел"></button>
+        <button id="next" title="Стрелка вправо">Дальше<svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="small">
+        <button id="play">Послушать</button>
+        <button id="undo" hidden>Вернуть прежнюю</button>
+        <button id="drop">Удалить запись</button>
+        <label><input type="checkbox" id="echo" checked>Проигрывать после записи</label>
+      </div>
+      <p id="micName"></p>
+    </section>
+    <aside id="side">
+      <details open>
+        <summary>Как записать хорошо</summary>
+        <ul>
+          <li>Тихая комната с мягкой мебелью или шторами; телевизор и вытяжку выключить.</li>
+          <li>Сядь примерно в 20–30 см от компьютера и говори чуть в сторону от микрофона.</li>
+          <li>Говори так, будто показываешь предмет малышу: с улыбкой, чуть медленнее обычного, договаривая слово до конца.</li>
+          <li>Не понравилось — нажми «Назад» и скажи ещё раз.</li>
+          <li>Клавиши: <kbd>пробел</kbd> — начать или пауза, <kbd>←</kbd> назад, <kbd>→</kbd> дальше.</li>
+          <li>Можно остановиться в любой момент: всё записанное уже сохранено.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Как перенести на телефон</summary>
+        <ol>
+          <li>Нажми «Файл для телефона». Он ляжет в «Загрузки» и будет называться family-pack с датой и временем: бери самый новый. Внутри слова и семейные фото, поэтому не выкладывай его в интернет.</li>
+          <li>Перешли его на телефон: например, через AirDrop, кабель или облачный диск.</li>
+          <li>Открой на телефоне игру, секунду подержи шестерёнку в меню и нажми «Загрузить семейный пак».</li>
+        </ol>
+        <p style="margin-top:8px;font-size:16px">Слова, которых ты не записала, игра скажет прежним голосом. Добавишь новые — скачай и загрузи на телефон новый файл.</p>
+        <p style="margin-top:8px;font-size:16px">Для версии игры на Google Cloud файл не нужен: записи попадают туда вместе с игрой, когда её выкладывают.</p>
+      </details>
+      <div id="list"></div>
+    </aside>
+  </main>
+  <!-- the game's own words and drawings (served by server.js) -->
+  <script src="/data.js"></script>
+  <script src="/monsters.js"></script>
+  <script src="/icons.js"></script>
+  <script src="/things.js"></script>
+  <script src="/moods.js"></script>
+  <script src="record.js"></script>
+</body>
+</html>

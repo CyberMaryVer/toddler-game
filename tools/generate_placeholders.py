@@ -198,6 +198,31 @@ MONSTER_LINES = [
     ("hello", "Hello!", "Привет!"),
 ]
 
+# How monsters and animals answer: assets/reactions/{en,ru}_<id>.wav (ids as in moods.js).
+# There is no device voice for these: until they are recorded, the game makes wordless sounds.
+REACTION_LINES = [ # id, en, ru, how to say it (shown on the recording page)
+    ("mmm", "Mmm, delicious!", "М-м-м, вкуснотища!", "медленно, закрыв глаза от удовольствия"),
+    ("crunch", "Crunch, crunch, crunch!", "Хрум-хрум-хрум!", "как будто грызёшь яблоко"),
+    ("slurp", "Slurp... Ahh!", "Хлюп-хлюп, а-а-ах!", "выпей и довольно выдохни"),
+    ("love", "I love it!", "Обожаю!", "с восторгом: это любимая еда"),
+    ("wow", "Oh wow!", "Ого, вот это да!", "удивись"),
+    ("more", "More, more!", "Ещё, ещё!", "проси добавку"),
+    ("dance", "Tra-la-la!", "Тра-ля-ля!", "спой, пританцовывая"),
+    ("kiss", "Mwah! Thank you!", "Чмок, спасибо!", "громко поцелуй и скажи"),
+    ("sour", "Ooh, sour!", "Ой, кисло!", "сморщись, как от лимона"),
+    ("hot", "Phew, phew, hot!", "Фу-у, фу-у, горячо!", "подуй на ложку и скажи"),
+    ("giggle", "Hee-hee-hee!", "Хи-хи-хи!", "хихикай, как от щекотки"),
+    ("hiccup", "Hic! Oops!", "Ик, ой!", "икни и удивись"),
+    ("sneeze", "Ah-choo!", "А-а-апчхи!", "чихни понарошку, не громко"),
+    ("burp", "Burp! Excuse me!", "Бульк, ой, извините!", "смешно и смущённо"),
+    ("full", "Phew, I'm full!", "Уф, больше не могу!", "устало и довольно"),
+    ("nope", "Nuh-uh!", "Не-а!", "хитро, не сердито: это не та конфетка"),
+    ("hmm", "Hmm... another one!", "Хм-м, другую!", "задумчиво"),
+    ("silly", "Pbbbt!", "Пр-р-р!", "пофырчи губами, как лошадка"),
+    ("peek", "Ooh, what is in there?", "Ой, что там?", "тихо и с любопытством, но не шёпотом: появилась коробка с подарком"),
+    ("surprise", "Surprise!", "Сюрприз!", "радостно: коробка открылась"),
+]
+
 VOICE_FORMAT = "Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise."
 WAV_NOTE = ("The current file is a silent 0.05-second placeholder — the game detects it and speaks "
             "with the device voice until you replace it. Keep the file name.")
@@ -395,6 +420,14 @@ def main() -> None:
                 put_media(p, wav)
                 put_txt(p.with_name(p.name + ".txt"),
                         f'Voice recording ({lang.upper()}): say "{text}". {how}.\n{VOICE_FORMAT}\n{WAV_NOTE}')
+
+    for key, en, ru, hint in REACTION_LINES:
+        for lang, text in (("en", en), ("ru", ru)):
+            p = ASSETS / "reactions" / f"{lang}_{key}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{text}". Hint: "{hint}". Kind and funny, not scary.\n{VOICE_FORMAT}\n'
+                    "The current file is a silent 0.05-second placeholder: the game makes a wordless sound until you replace it. Keep the file name.")
 
     # assets/README --------------------------------------------------------
     put_txt(ASSETS / "README.md", """

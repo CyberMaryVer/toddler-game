@@ -29,5 +29,8 @@ tmp/
 # Personal source photos of the kids — local only, NEVER commit
 /photos/
 
+# Words recorded with a parent's own voice — NEVER commit (deploy.sh takes them to Google Cloud)
+/my-voice/
+
 # Full-resolution originals backup — local only
 /asset-originals/

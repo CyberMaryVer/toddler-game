@@ -32,6 +32,7 @@ function nextRound() {
 }
 /* a spoken line of a character; voices are in assets/monsters */
 const LINES = {
+  yum: { ru: 'Ням, ням, ням!', en: 'Yum, yum, yum!' },
   thanks: { ru: 'Спасибо! Вкусно!', en: 'Thank you! Yummy!' },
   hello: { ru: 'Привет!', en: 'Hello!' },
 };
@@ -104,12 +105,12 @@ function renderPeekaboo() {
       door.classList.add('singing');
       replay(door, 'giggle');
       later(door, () => { door.classList.add('open'); sfx.open(); }, 330);
-      later(door, () => {
+      afterVoice(door, 850, 1800, () => { // a parent's own «Ку-ку!» may be longer
         door.classList.remove('singing');
         if (last !== door) return;
         door._lastFire = Date.now(); // an impatient second tap must not start the voice again
         door._who.play();
-      }, 850);
+      });
       if (doors.every((d) => d.dataset.on)) afterVoice(box, 1900, 6000, finale);
     }, SLIDE);
     box.appendChild(door);
@@ -303,9 +304,17 @@ const FAVOURITE = {
   dog: 'cookie', rabbit: 'pear', cow: 'bread', frog: 'grapes', bee: 'cherry',
 };
 const SLURPY = ['soup', 'milk', 'juice', 'porridge'];
-const SOUR = ['lemon'];
+const TASTE = { // what this food does to everybody (moods.js); the rest is a surprise
+  lemon: 'sour', soup: 'hot', porridge: 'hot', milk: 'slurp', juice: 'slurp', apple: 'crunch', pear: 'crunch', cookie: 'crunch',
+};
 const FULL = 5; // bites
 let eaters = [];
+let lastTaste = '';
+function tasteOf(key) { // a lemon is always sour; the others only every other time
+  const own = TASTE[key];
+  lastTaste = own && (key === 'lemon' || own !== lastTaste) ? own : outOfHat('fed', TREATED.filter((m) => m !== 'love' && m !== 'crunch'));
+  return lastTaste;
+}
 
 function renderFeeding() {
   const foods = [];
@@ -321,7 +330,7 @@ function renderFeeding() {
   const cards = [0, 1, 2].map(() => el('div', 'yum-candy'));
   tray.append(...cards);
 
-  let eater = null, bites = 0, reaching = 0, leaving = false;
+  let eater = null, bites = 0, reaching = 0, leaving = false, pokes = 0;
 
   const put = (card, food) => { // a new food in the gap: something not on the tray yet
     card._food = food || pickOne(foods.filter((f) => !cards.some((c) => c._food === f)));
@@ -333,7 +342,8 @@ function renderFeeding() {
     eater = findItem('animals', eaters.pop());
     bites = 0;
     leaving = false;
-    pet.classList.remove('m-leave', 'joy');
+    pokes = 0;
+    pet.classList.remove('m-leave', 'moody');
     pet.style.setProperty('--fat', 1);
     body.innerHTML = critterSVG(eater.key);
     replay(pet, 'm-enter');
@@ -348,41 +358,32 @@ function renderFeeding() {
   };
 
   const goodbye = () => {
-    leaving = true;
-    afterVoice(pet, 1000, 4500, () => {
-      replay(pet, 'm-hop');
-      sayLine('thanks');
-      afterVoice(pet, 1000, 2500, () => {
-        pet.classList.add('m-leave');
-        later(pet, () => { arrive(); freezeInput(HOLDOVER_FREEZE); }, 800);
-      });
+    replay(pet, 'm-hop');
+    sayLine('thanks');
+    afterVoice(pet, 1000, 2500, () => {
+      pet.classList.add('m-leave');
+      later(pet, () => { arrive(); freezeInput(HOLDOVER_FREEZE); }, 800);
     });
   };
 
+  /* first it chews, and when the word of the food has been said, it shows how it was */
   const eat = (food) => {
-    const { key } = food.it;
-    pet.classList.add('joy');
-    if (SOUR.includes(key)) { replay(pet, 'm-sour'); sfx.sour(); }
-    else if (SLURPY.includes(key)) { replay(pet, 'boing'); sfx.slurp(); }
-    else { replay(pet, 'm-chew'); sfx.munch(); }
+    const { key } = food.it, slurpy = SLURPY.includes(key);
     pet.style.setProperty('--fat', 1 + 0.035 * ++bites);
-    later(pet, () => { if (!reaching) pet.classList.remove('joy'); }, 900);
-    if (key === FAVOURITE[eater.key] && !wish.hidden) {
-      wish.hidden = true;
-      [0, 1, 2].forEach((i) => later(pet, () => {
-        const heart = el('span', 'choir-note', '❤️');
-        heart.style.setProperty('--tilt', (i - 1) * 60 + 'px');
-        heart.addEventListener('animationend', () => heart.remove());
-        pet.appendChild(heart);
-      }, i * 150));
-      const who = eater;
-      afterVoice(pet, 900, 1500, () => {
-        if (who !== eater || leaving || reaching) return;
-        replay(pet, 'm-hop');
-        speakItem('animals', eater);
-      });
-    }
-    if (bites >= FULL) goodbye();
+    const full = leaving = bites >= FULL;
+    const love = key === FAVOURITE[eater.key] && !wish.hidden;
+    if (love) wish.hidden = true;
+    if (!reaching) makeFace(pet, 'joy', slurpy ? 'suck' : 'chew');
+    replay(pet, slurpy ? 'boing' : 'm-chew');
+    if (slurpy) sfx.slurp(); else sfx.munch();
+    const mine = pet._mood;
+    afterVoice(pet, 750, 2000, () => {
+      if (full) {
+        react(pet, love ? 'love' : outOfHat('full', ['full', 'burp', 'kiss']), goodbye);
+      } else if (!reaching && pet._mood === mine) { // no newer bite and no newer food in the fingers
+        react(pet, love ? 'love' : tasteOf(key), love ? () => { replay(pet, 'm-hop'); speakItem('animals', eater); } : null);
+      }
+    });
   };
 
   /* wherever the food is let go, it flies into the mouth */
@@ -391,7 +392,7 @@ function renderFeeding() {
     span.classList.add('gone');
     speakItem(food.cat, food.it);
     const c = card.getBoundingClientRect();
-    const m = pet.querySelector('.m-sing').getBoundingClientRect(); // measured, so a frog and an elephant are right too
+    const m = pet.querySelector(pet.classList.contains('moody') ? '.mood-lips' : '.m-sing').getBoundingClientRect(); // measured, so a frog and an elephant are right too
     const tx = m.left + m.width / 2 - c.left - c.width / 2;
     const ty = m.top + m.height / 2 - c.top - c.height / 2;
     const [fx, fy] = span._at;
@@ -418,8 +419,8 @@ function renderFeeding() {
         card.style.zIndex = 5;
         card._held = true;
         reaching++;
+        makeFace(pet);
         pet.classList.add('singing'); // the mouth opens the moment food is touched
-        pet.classList.remove('joy');
         sfx.lift();
         span.classList.remove('fresh');
         span._at = [0, -24];
@@ -433,8 +434,10 @@ function renderFeeding() {
     });
   });
 
-  makeTappable(pet, () => {
+  makeTappable(pet, () => { // says its word, and every other time it is ticklish
     if (leaving) return false;
+    if (pokes++ % 2 && !reaching) { react(pet, 'giggle'); return; }
+    makeFace(pet);
     replay(pet, 'm-hop');
     speakItem('animals', eater);
   });
@@ -536,11 +539,14 @@ function renderMemory() {
   idleHint = () => (waiting ? partner(waiting) : null);
 }
 
-/* ---------- puzzle: jigsaw pieces with a magnet; the finished friend comes alive ---------- */
+/* ---------- puzzle: jigsaw pieces with a magnet; the finished friend comes alive and brings a present ---------- */
 
 let puzzleRound = 0;
-let lastPuzzle = '';
-const PUZZLE_PHOTOS = ['animals', 'toys', 'transport', 'fruits', 'food'];
+/* who is in the picture: every animal, the child's own monster and its friends */
+const PUZZLE_FRIENDS = () => [
+  ...Object.keys(CRITTERS).map((k) => ({ svg: critterSVG(k), speak: () => speakItem('animals', findItem('animals', k)) })),
+  ...[myMonster(), ...CHOIR.filter(Boolean), YUM_MONSTER].map((m) => ({ svg: monsterSVG(m), speak: monsterGiggle })),
+];
 
 function renderPuzzle() {
   const wrap = el('div', 'puzzle-wrap fill');
@@ -548,49 +554,19 @@ function renderPuzzle() {
 
   const seed = Math.floor(Math.random() * 97); // which joints stick out — the same after a re-fit
   const solved = new Set(); // pieces already in place — kept when the board is re-fitted
-  let failed = 0;
-  let late = false;    // the photo took too long, a friend has come instead
   let cheered = false; // the finished friend has said hello
+  let present = null;  // the box that came after that (gifts.js)
 
-  const loadFriend = () => {
-    const who = pickOne([...Object.keys(CRITTERS), 'me', 'me'].filter((k) => k !== lastPuzzle));
-    const svg = who === 'me' ? monsterSVG(myMonster()) : critterSVG(who);
-    const img = svgImage(sceneSVG(svg), 900, 900);
-    lastPuzzle = who;
-    img.onload = () => buildBoard(img, {
-      svg, speak: who === 'me' ? monsterGiggle : () => speakItem('animals', findItem('animals', who)),
-    });
-  };
-  const loadPhoto = () => {
-    const pool = [];
-    PUZZLE_PHOTOS.forEach((cat) => Object.entries((MANIFEST && MANIFEST[cat]) || {}).forEach(([key, files]) =>
-      files.forEach((f) => pool.push({ cat, key, src: `assets/${cat}/${f}` }))));
-    const left = pool.filter((c) => c.src !== lastPuzzle && findItem(c.cat, c.key));
-    if (!left.length || failed >= 3) { loadFriend(); return; } // no photos (or offline): friends are always here
-    const choice = pickOne(left);
-    const img = new Image();
-    img.onload = () => {
-      if (late) return;
-      lastPuzzle = choice.src;
-      buildBoard(img, { speak: () => speakItem(choice.cat, findItem(choice.cat, choice.key)) });
-    };
-    img.onerror = () => { failed++; if (!late && wrap.isConnected) loadPhoto(); };
-    img.src = choice.src;
-  };
-  if (puzzleRound % 2) {
-    loadPhoto();
-    later(wrap, () => { if (!wrap.firstChild) { late = true; loadFriend(); } }, 1500);
-  } else {
-    loadFriend();
-  }
+  const friends = PUZZLE_FRIENDS();
+  const friend = friends[outOfHat('puzzle', friends.map((f, i) => i))];
+  const picture = svgImage(sceneSVG(friend.svg), 900, 900);
+  picture.onload = () => buildBoard(picture, friend);
 
   function buildBoard(image, who) {
     if (!wrap.isConnected) return;
     wrap.innerHTML = '';
-    const land = image.naturalWidth >= image.naturalHeight;
-    const n = (roomy() ? [2, 4, 4, 6] : [2, 2, 4, 4])[puzzleRound % 4];
-    // two halves of a face look alike, so a friend is cut into a top and a bottom
-    const [cols, rows] = n === 2 ? (land && !who.svg ? [2, 1] : [1, 2]) : n === 4 ? [2, 2] : land ? [3, 2] : [2, 3];
+    const n = [2, 2, 4, 4][puzzleRound % 4];
+    const cols = n / 2, rows = 2; // two halves of a face look alike, so two pieces are a top and a bottom
 
     // board and pieces share the screen: side by side when it is wide and low
     const gap = 14;
@@ -642,33 +618,32 @@ function renderPuzzle() {
 
     const complete = (again) => {
       stage.classList.add('done');
-      if (who.svg) { // the friend itself takes the place of the picture
-        const live = el('div', 'puzzle-live looks');
-        const pet = el('div', '', who.svg);
-        live.appendChild(pet);
-        stage.appendChild(live);
-        const cheer = () => {
-          cheered = true;
-          replay(pet, 'm-hop');
-          pet.classList.add('singing');
-          later(pet, () => pet.classList.remove('singing'), 700);
-          who.speak();
-        };
-        makeTappable(live, cheer, SLIDE);
-        if (!cheered) {
-          later(pet, cheer, 350);
-          later(pet, () => replay(pet, 'm-hop'), 1050);
-        }
-      } else {
-        const cheer = () => { replay(stage, 'boing'); who.speak(); };
-        makeTappable(stage, cheer, SLIDE);
-        if (!again) cheer();
+      // the friend itself takes the place of the picture
+      const live = el('div', 'puzzle-live looks');
+      const pet = el('div', '', who.svg);
+      live.appendChild(pet);
+      stage.appendChild(live);
+      const cheer = () => {
+        cheered = true;
+        replay(pet, 'm-hop');
+        pet.classList.add('singing');
+        later(pet, () => pet.classList.remove('singing'), 700);
+        who.speak();
+      };
+      makeTappable(live, cheer, SLIDE);
+      if (!cheered) {
+        later(pet, cheer, 350);
+        later(pet, () => replay(pet, 'm-hop'), 1050);
       }
+      if (present) present.place(stage); // the screen was turned
       if (again) return;
       sfx.tada();
       const sr = stage.getBoundingClientRect();
       [0.25, 0.75].forEach((x, i) => later(stage, () => sparkle(sr.left + sr.width * x, sr.top + sr.height * 0.4), i * 250));
-      afterVoice(wrap, 3400, 5500, () => { puzzleRound++; nextRound(); });
+      afterVoice(wrap, 2300, 4500, () => {
+        present = bringPresent(wrap, () => { puzzleRound++; nextRound(); });
+        present.place(wrap.querySelector('.puzzle-stage'));
+      });
     };
 
     const place = (i, p) => { // piece i belongs to its slot from now on
@@ -804,10 +779,10 @@ function paintGrid(cells, extra) {
   return grid;
 }
 /* the ten colours; each says its name */
-const colorCells = (selected, onPick) => DATA.colors.map((c) => ({
+const colorCells = (selected, onPick, quiet = () => false) => DATA.colors.map((c) => ({
   id: c.key, bg: c.hex, cls: c.light ? 'light' : '', tool: true, selected: selected === c.hex,
   run: () => {
-    playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
+    if (!quiet()) playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
     onPick(c.hex);
   },
 }));
@@ -936,6 +911,45 @@ const RAINBOW = 'conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#8e24aa,#e53935)
 
 const drawTool = { type: 'marker', color: '#e53935' }; // type: marker | rainbow | stamp (then .stamp)
 let handBefore = null; // the painted hand {canvas, box}: survives rotation and a visit to the menu
+/* so much under paint is "all of it": the last specks are not for small fingers, but no finger may be left out */
+const PAINTED = 0.9, PAINTED_FINGER = 0.7;
+/* a face on every fingertip, from the little finger to the thumb: x, y, turn */
+const FINGERS = [[88, 150, -8], [124, 112, -3], [160, 89, 0], [196, 109, 4], [254, 195, 8]];
+const FINGER_FACES = () => FINGERS.map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a})"><g class="finger">
+  <circle cx="-7.5" cy="0" r="6.6" fill="#fff" stroke="${INK}" stroke-width="2.4"/><circle cx="7.5" cy="0" r="6.6" fill="#fff" stroke="${INK}" stroke-width="2.4"/>
+  <circle cx="-6.8" cy=".8" r="3.4" fill="${INK}"/><circle cx="6.8" cy=".8" r="3.4" fill="${INK}"/>
+  <path class="finger-smile" d="M-6.5 11 Q0 19 6.5 11" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
+  <ellipse class="finger-sing" cx="0" cy="14" rx="5" ry="5.6" fill="#7a1f3d" stroke="${INK}" stroke-width="2.4"/></g></g>`).join('');
+
+/* the places of the hand where paint is looked for, on a grid of 64 columns: [pixel, finger or -1], away from the contour */
+const PROBE = [64, Math.round(64 * HAND_BOX[3] / HAND_BOX[2])];
+let handSpots = null;
+function findHandSpots() {
+  if (handSpots) return handSpots;
+  const c = document.createElement('canvas');
+  [c.width, c.height] = PROBE;
+  const g = c.getContext('2d'), k = c.width / HAND_BOX[2], hand = new Path2D(HAND_PATH);
+  g.scale(k, k);
+  g.translate(-HAND_BOX[0], -HAND_BOX[1]);
+  g.fill(hand);
+  g.globalCompositeOperation = 'destination-out';
+  g.lineWidth = 14;
+  g.stroke(hand);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  handSpots = [];
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const x = (i / 4 % c.width + 0.5) / k + HAND_BOX[0], y = (Math.floor(i / 4 / c.width) + 0.5) / k + HAND_BOX[1];
+    let finger = -1;
+    if (y < 185) { // the nearest of the four long ones
+      const far = FINGERS.slice(0, 4).map(([fx, fy, a]) => Math.abs(x - fx + (y - fy) * Math.tan(a * Math.PI / 180)));
+      finger = far.indexOf(Math.min(...far));
+    }
+    if (x > 232) finger = 4;
+    handSpots.push([i, finger]);
+  }
+  return handSpots;
+}
 
 function renderDrawing() {
   const wrap = el('div', 'paint-wrap fill');
@@ -947,7 +961,7 @@ function renderDrawing() {
 
   const use = (type, stamp) => () => { drawTool.type = type; drawTool.stamp = stamp; };
   const isStamp = (id) => drawTool.type === 'stamp' && drawTool.stamp === id;
-  const colors = colorCells(drawTool.type === 'marker' && drawTool.color, (hex) => { drawTool.type = 'marker'; drawTool.color = hex; });
+  const colors = colorCells(drawTool.type === 'marker' && drawTool.color, (hex) => { drawTool.type = 'marker'; drawTool.color = hex; }, () => !!song);
   const grid = paintGrid([
     ...colors,
     { id: 'rainbow', bg: RAINBOW, tool: true, selected: drawTool.type === 'rainbow', run: use('rainbow') },
@@ -985,15 +999,16 @@ function renderDrawing() {
   };
   clean();
   let dirty = false;
+  let sung = false; // this painted hand has had its song
   let wiped = null; // what the sponge took away; a second touch brings it back
   if (handBefore) {
     ctx.drawImage(handBefore.canvas, ...handBefore.box, ...box);
-    dirty = handBefore.dirty;
+    ({ dirty, sung } = handBefore);
     handBefore = null;
   }
 
   // the solid contour lies above the paint, so no brush can cover it
-  const contour = el('div', 'hand-top', `<svg viewBox="${HAND_BOX.join(' ')}"><path d="${HAND_PATH}" fill="none" stroke="#b9909f" stroke-width="6" stroke-linejoin="round"/><g class="hand-face">${HAND_FACE()}</g></svg>`);
+  const contour = el('div', 'hand-top', `<svg viewBox="${HAND_BOX.join(' ')}"><path d="${HAND_PATH}" fill="none" stroke="#b9909f" stroke-width="6" stroke-linejoin="round"/><g class="hand-face">${HAND_FACE()}</g>${FINGER_FACES()}</svg>`);
   contour.style.cssText = `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px`;
   // the child's monster sits on the thumb and watches
   const watcher = el('button', 'hand-watcher looks');
@@ -1001,12 +1016,73 @@ function renderDrawing() {
   watcher.appendChild(pet);
   watcher.setAttribute('aria-label', 'monster');
   watcher.style.cssText = `left:${ox + 222 * s}px;top:${oy + 94 * s}px;width:${62 * s}px;height:${72 * s}px`;
-  makeTappable(watcher, () => { replay(pet, 'm-hop'); monsterGiggle(); });
+  makeTappable(watcher, () => { replay(pet, 'm-hop'); if (!song) monsterGiggle(); });
   hand.append(contour, watcher);
   hand.style.transformOrigin = `${ox + 160 * s}px ${oy + 332 * s}px`;
 
-  const calm = () => hand.classList.remove('waving', 'alive');
+  const fingers = [...contour.querySelectorAll('.finger')];
+  const calm = () => {
+    hand.classList.remove('waving', 'alive');
+    if (!song) fingers.forEach((f) => f.classList.remove('up'));
+  };
+
+  /* is the whole hand under paint? Looked up in a small copy */
+  const probe = document.createElement('canvas');
+  [probe.width, probe.height] = PROBE;
+  const small = probe.getContext('2d', { willReadFrequently: true });
+  small.imageSmoothingEnabled = false; // real colours, no mixtures
+  let looked = 0;
+  function painted() {
+    looked = Date.now();
+    small.clearRect(0, 0, probe.width, probe.height);
+    small.drawImage(canvas, ...box.map((v) => v * dpr), 0, 0, probe.width, probe.height);
+    let d;
+    try { d = small.getImageData(0, 0, probe.width, probe.height).data; } catch (e) { return false; }
+    const all = [0, 0], each = FINGERS.map(() => [0, 0]); // [places, of them bare]
+    findHandSpots().forEach(([i, finger]) => {
+      const bare = Math.abs(d[i] - 255) < 3 && Math.abs(d[i + 1] - 246) < 3 && Math.abs(d[i + 2] - 239) < 3;
+      [all, each[finger]].forEach((n) => { if (n) { n[0]++; n[1] += bare; } });
+    });
+    const share = ([n, bare]) => 1 - bare / n;
+    return share(all) >= PAINTED && each.every((f) => share(f) >= PAINTED_FINGER);
+  }
+  const lookIfDone = () => { if (dirty && !sung && painted()) fingerSong(); };
+
+  /* the hand is painted all over: its fingers sing "little finger, where are you?" */
+  let song = null; // stops it
+  let voices = [];
+  function hush() {
+    if (song) song();
+    song = null;
+    voices.forEach((v) => v.stop());
+    fingers.forEach((f) => f.classList.remove('sings'));
+  }
+  function fingerSong() {
+    hush();
+    calm();
+    sung = true;
+    stopAllSound();
+    const r = stage.getBoundingClientRect();
+    sparkle(r.left + ox + 165 * s, r.top + oy + 230 * s);
+    song = playTune('fingers', ({ freq }, ms, k) => {
+      // one finger after another says "here I am", then all of them sing
+      const who = k < 4 ? [0] : k < 8 ? [1] : k < 11 ? [k - 6] : [0, 1, 2, 3, 4];
+      who.forEach((i) => fingers[i].classList.add('up', 'sings'));
+      const now = voices = [singNote(freq * 2, 'a'), singNote(freq, 'o')];
+      blip(freq * 2, freq * 2, Math.min(0.5, ms / 1000), 0.06, 'triangle');
+      setTimeout(() => {
+        now.forEach((v) => v.stop());
+        if (voices === now) fingers.forEach((f) => f.classList.remove('sings'));
+      }, ms * 0.75);
+      if (k === 17) { // "how do you do": the whole hand says hello
+        hand.classList.add('alive');
+        if (!strokes.size) hand.classList.add('waving');
+      }
+    }, () => { song = null; });
+  }
+
   function wave() {
+    if (dirty && painted()) { fingerSong(); return; }
     calm();
     void hand.offsetWidth;
     hand.classList.add('alive');
@@ -1026,10 +1102,12 @@ function renderDrawing() {
   };
   function sponge() {
     if (strokes.size) return false;
+    hush();
     calm();
     if (dirty) {
       wiped = copy();
-      dirty = false;
+      wiped.sung = sung;
+      dirty = sung = false;
       sfx.squeak();
       clean();
       const ghost = wiped; // the old paint fades away on top of the clean hand
@@ -1039,6 +1117,7 @@ function renderDrawing() {
       later(ghost, () => ghost.remove(), 320);
     } else if (wiped) {
       ctx.drawImage(wiped, 0, 0, W, H);
+      ({ sung } = wiped);
       wiped = null;
       dirty = true;
       sfx.open();
@@ -1135,6 +1214,7 @@ function renderDrawing() {
       st.last = p;
       st.mid = mid;
     });
+    if (Date.now() - looked > 500) lookIfDone();
   });
 
   let refitLater = false;
@@ -1151,20 +1231,26 @@ function renderDrawing() {
       ctx.stroke();
     }
     if (!strokes.size) pet.classList.remove('singing');
-    if (refitLater) relayout();
+    if (refitLater) relayout(); else lookIfDone();
   };
   canvas.addEventListener('pointerup', endStroke);
   canvas.addEventListener('pointercancel', endStroke);
 
-  const keep = () => { handBefore = { canvas, dirty, box: box.map((v) => v * dpr) }; };
+  const keep = () => {
+    hush();
+    handBefore = { canvas, dirty, sung, box: box.map((v) => v * dpr) };
+  };
   leaveScreen = keep;
   relayout = () => {
     refitLater = strokes.size > 0; // never interrupt a stroke
     if (refitLater) return;
+    const again = !!song; // turned in the middle of the song: it begins anew
     keep();
+    if (again) handBefore.sung = false;
     leaveScreen = relayout = idleHint = null;
     $screen.innerHTML = '';
     renderDrawing();
   };
   idleHint = () => (dirty ? grid.querySelector('[data-tool="wave"]') : null);
+  later(wrap, () => { if (!strokes.size) lookIfDone(); }, 400); // a hand from before, painted all over
 }

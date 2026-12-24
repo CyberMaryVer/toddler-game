@@ -7,7 +7,9 @@ const fs = require('fs');
 const app = express();
 const PORT = process.env.PORT || 3042;
 
-app.use(cors());
+// The family's photos, voices and recorded words are for this computer's own pages only:
+// other web sites open in the browser must not be able to read them.
+app.use(cors({ origin: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
 app.use(express.json());
 
 // The editor tool is served ONLY when explicitly enabled (local use). Production
@@ -51,6 +53,41 @@ rebuildManifest();
 const SAFE_NAME = /^[a-z0-9_]+$/i; // category & key sanitizer (no path tricks)
 
 app.use('/toddler-game', express.static(GAME_ROOT));
+
+// ------------------------------------------------- words in a parent's own voice
+// record.html records every Russian word of the game. The recordings live in my-voice/
+// under the same path as in assets/. They are git-ignored; deploy.sh takes them to the
+// Google Cloud copy (like the family's photos), any other phone gets them inside
+// family-pack.json. The text to say comes from the .txt next to each voice file.
+// The game reads this list to know which words to play in the parent's voice.
+const VOICE_DIR = path.join(GAME_ROOT, 'my-voice');
+
+function wordList() {
+  const words = [];
+  const read = (rel, pattern) => {
+    for (const name of fs.readdirSync(path.join(GAME_ROOT, 'assets', rel)).sort()) {
+      if (!pattern.test(name)) continue;
+      const text = fs.readFileSync(path.join(GAME_ROOT, 'assets', rel, name), 'utf8');
+      const m = /say "(.+?)"/.exec(text), how = /Hint: "(.+?)"/.exec(text);
+      if (!m) continue;
+      const file = `${rel}/${name.slice(0, -4)}`;
+      let done = 0;
+      try { done = Math.round(fs.statSync(path.join(VOICE_DIR, file)).mtimeMs); } catch (e) { /* not recorded yet */ }
+      words.push({ path: file, say: m[1], hint: how ? how[1] : undefined, done });
+    }
+  };
+  for (const dir of fs.readdirSync(path.join(GAME_ROOT, 'assets'), { withFileTypes: true })) {
+    if (dir.isDirectory()) read(dir.name, /^ru_.+\.wav\.txt$/);
+  }
+  read('letters/ru', /\.wav\.txt$/);
+  return words;
+}
+
+const deployed = EDITOR_ENABLED ? null : wordList(); // nothing changes there until the next deploy
+app.get('/words', (req, res) => {
+  res.set('Cache-Control', 'no-store').json(deployed || wordList());
+});
+
 if (EDITOR_ENABLED) {
   app.use(express.static(path.join(__dirname))); // editor UI at /
 } else {
@@ -66,7 +103,7 @@ const PLACEHOLDER_PNG = Buffer.from(
   'base64'
 );
 
-for (const file of ['data.js', 'monsters.js', 'icons.js', 'things.js']) { // the editor page uses the game's own code
+for (const file of ['data.js', 'monsters.js', 'icons.js', 'things.js', 'moods.js']) { // the editor pages use the game's own code
   app.get('/' + file, (req, res) => res.sendFile(path.join(__dirname, '../..', file)));
 }
 
@@ -165,9 +202,41 @@ app.post('/revert', (req, res) => {
   }
 });
 
-// Export the family's photos/avatars/voices as a single importable pack.
-// The public game build ships no family media; a parent downloads this file
-// and imports it in the game's parent panel (stored in the browser, offline).
+// ------------------------------------------------- recording the words (record.html)
+// only a path from the list is ever written or removed
+const knownWord = (req, res, next) => (wordList().some((w) => w.path === req.query.path)
+  ? next() : res.status(400).json({ message: 'unknown word' }));
+
+app.post('/words', knownWord, express.raw({ type: 'audio/wav', limit: '5mb' }), (req, res) => {
+  const wav = req.body;
+  if (!Buffer.isBuffer(wav) || wav.length < 1000 || wav.toString('latin1', 0, 4) !== 'RIFF' || wav.toString('latin1', 8, 12) !== 'WAVE') {
+    return res.status(400).json({ message: 'a WAV recording is expected' });
+  }
+  const file = path.join(VOICE_DIR, req.query.path);
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file + '.tmp', wav); // a full disk must not spoil the recording that is already there
+    fs.renameSync(file + '.tmp', file);
+    res.json({ done: Math.round(fs.statSync(file).mtimeMs) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+app.delete('/words', knownWord, (req, res) => {
+  try {
+    fs.rmSync(path.join(VOICE_DIR, req.query.path), { force: true });
+    res.json({ done: 0 });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Export the family's photos/avatars/voices and the recorded words as a single importable
+// pack. The public game build ships none of them; a parent downloads this file and imports
+// it in the game's parent panel (stored in the browser, offline).
 app.get('/family-pack.json', (req, res) => {
   try {
     const dir = path.join(GAME_ROOT, 'assets', 'family');
@@ -178,8 +247,13 @@ app.get('/family-pack.json', (req, res) => {
       if (!fs.statSync(p).isFile() || fs.statSync(p).size <= 1024) continue; // skip placeholders
       files[name] = fs.readFileSync(p).toString('base64');
     }
-    res.setHeader('Content-Disposition', 'attachment; filename="family-pack.json"');
-    res.json({ kind: 'igralochka-family-pack', version: 1, created: new Date().toISOString().slice(0, 10), files });
+    for (const w of wordList()) {
+      if (w.done) files['voice/' + w.path] = fs.readFileSync(path.join(VOICE_DIR, w.path)).toString('base64');
+    }
+    // date and time in the name: the second download must not be mixed up with the first
+    const stamp = new Date().toLocaleString('sv-SE').slice(0, 16).replace(/[ :]/g, '-');
+    res.setHeader('Content-Disposition', `attachment; filename="family-pack-${stamp}.json"`);
+    res.json({ kind: 'igralochka-family-pack', version: 2, created: new Date().toISOString().slice(0, 10), files });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Failed to build family pack.', error: error.message });
@@ -211,6 +285,7 @@ app.post('/delete-variant', (req, res) => {
 
 } // if (EDITOR_ENABLED)
 
-app.listen(PORT, () => {
+// the editor has no password, so other devices in the same Wi-Fi must not reach it
+app.listen(PORT, EDITOR_ENABLED ? '127.0.0.1' : '0.0.0.0', () => {
   console.log(`Family Editor Backend running at http://localhost:${PORT}`);
 });

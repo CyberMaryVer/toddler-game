@@ -46,7 +46,8 @@ if ! gcloud compute firewall-rules describe toddler-game-allow-http &>/dev/null 
         --source-ranges=0.0.0.0/0
 fi
 
-# Upload project
+# Upload project. The family's photos and voices (assets/family) and the recorded words
+# (my-voice) go along on purpose: this copy is the family's own. They are never in git.
 echo "📦 Uploading project to VM..."
 TMPTAR="/tmp/toddler-game.tar.gz"
 tar -czf "$TMPTAR" \
@@ -69,6 +70,7 @@ set -e
 
 # Setup project directory
 sudo mkdir -p /opt/toddler-game/assets
+sudo rm -rf /opt/toddler-game/my-voice # words deleted on the recording page must not stay here
 sudo tar -xzf /tmp/toddler-game.tar.gz -C /opt/toddler-game
 rm -f /tmp/toddler-game.tar.gz
 

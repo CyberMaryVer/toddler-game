@@ -45,12 +45,15 @@ const monsterEye = (x, y, r) => `<g class="m-eye">
   <g class="m-pupil"><circle cx="${x}" cy="${y + r * 0.12}" r="${r * 0.55}" fill="${INK}"/>
   <circle cx="${x + r * 0.2}" cy="${y - r * 0.12}" r="${r * 0.2}" fill="#fff"/></g></g>`;
 
-const MONSTER_EYES = [
-  () => monsterEye(73, 96, 22) + monsterEye(127, 96, 22),
-  () => monsterEye(100, 92, 31),
-  () => monsterEye(60, 100, 16) + monsterEye(140, 100, 16) + monsterEye(100, 82, 20),
-  () => monsterEye(70, 90, 28) + monsterEye(130, 100, 17),
+const MONSTER_EYES = [ // [x, y, r] of every eye
+  [[73, 96, 22], [127, 96, 22]],
+  [[100, 92, 31]],
+  [[60, 100, 16], [140, 100, 16], [100, 82, 20]],
+  [[70, 90, 28], [130, 100, 17]],
 ];
+const drawEyes = (list) => list.map((e) => monsterEye(...e)).join('');
+/* where moods.js finds the eyes and the mouth (x y scale) of a character */
+const faceData = (eyes, lips) => `data-eyes="${eyes.map((e) => e.join(',')).join(' ')}" data-lips="${lips}"`;
 
 const SMILE = `<path d="M68 142 Q100 174 132 142" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`;
 const MONSTER_MOUTHS = [
@@ -78,14 +81,14 @@ const MONSTER_TOPS = [
 /* m = {color: hex, body, eyes, mouth, top} — the last four are indexes above */
 function monsterSVG(m) {
   const dark = shade(m.color, 0.66);
-  return `<svg class="monster" viewBox="-6 -26 212 246" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  return `<svg class="monster" viewBox="-6 -26 212 246" ${faceData(MONSTER_EYES[m.eyes], '100 154 1')} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <ellipse cx="66" cy="203" rx="25" ry="12" fill="${dark}"/><ellipse cx="134" cy="203" rx="25" ry="12" fill="${dark}"/>
     <path d="M50 128 Q10 130 8 166 M150 128 Q190 130 192 166" fill="none" stroke="${dark}" stroke-width="17" stroke-linecap="round"/>
     ${MONSTER_TOPS[m.top](m.color, dark)}
     <path d="${MONSTER_BODIES[m.body]}" fill="${m.color}" stroke="${dark}" stroke-width="6" stroke-linejoin="round"/>
     <g fill="${dark}" opacity=".4"><circle cx="54" cy="174" r="8"/><circle cx="146" cy="170" r="9"/><circle cx="130" cy="186" r="5"/></g>
     <g fill="#ff4f7b" opacity=".35"><circle cx="52" cy="130" r="10"/><circle cx="148" cy="130" r="10"/></g>
-    ${MONSTER_EYES[m.eyes]()}
+    <g class="m-eyes">${drawEyes(MONSTER_EYES[m.eyes])}</g>
     <g class="m-mouth">${MONSTER_MOUTHS[m.mouth]}</g>
     <g class="m-sing">${MONSTER_SING}</g>
   </svg>`;
@@ -210,7 +213,7 @@ function renderMaker() {
       return;
     }
     const c = myMonster().color;
-    const art = part === 'top' ? MONSTER_TOPS[v](c, shade(c, 0.66)) : part === 'eyes' ? MONSTER_EYES[v]() : MONSTER_MOUTHS[v];
+    const art = part === 'top' ? MONSTER_TOPS[v](c, shade(c, 0.66)) : part === 'eyes' ? drawEyes(MONSTER_EYES[v]) : MONSTER_MOUTHS[v];
     buttons[part].innerHTML = `<svg viewBox="${CROPS[part]}" aria-hidden="true">${art}</svg>`;
   };
   const draw = () => {
@@ -248,7 +251,6 @@ function renderMaker() {
 
 /* ---------- game 2: the monster choir ---------- */
 
-const CHOIR_NOTES = 'CDEFGA';
 const CHOIR_FREQ = [261.63, 293.66, 329.63, 349.23, 392, 440];
 const CHOIR_VOWELS = ['o', 'a', 'u', 'e', 'a', 'i'];
 const CHOIR = [
@@ -259,19 +261,44 @@ const CHOIR = [
   { color: '#2f9bff', body: 2, eyes: 0, mouth: 3, top: 3 },
   { color: '#f7c325', body: 0, eyes: 3, mouth: 0, top: 4 },
 ];
-/* public-domain tunes that fit six notes; "-" = long note */
-const CHOIR_SONGS = [
-  'C C G G A A G- F F E E D D C- G G F F E E D- G G F F E E D- C C G G A A G- F F E E D D C-', // Twinkle, Twinkle
-  'E D C D E E E- D D D- E G G- E D C D E E E E D D E D C-',                                  // Mary Had a Little Lamb
-  'E E F G G F E D C C D E E D D- E E F G G F E D C C D E D C C-',                            // Ode to Joy
-];
-let choirSong = 0;
+/* Traditional tunes. A note is a letter, b = flat, ' = an octave higher, :2 = two beats long;
+   beat = ms of one beat. */
+/* `part`: where the first lines end, in beats, if not after 16 */
+const TUNES = {
+  birthday: { beat: 500, part: 12, notes: "C:.75 C:.25 D C F E:2 C:.75 C:.25 D C G F:2 C:.75 C:.25 C' A F E D:2 Bb:.75 Bb:.25 A F G F:3" },
+  rain: { beat: 540, notes: 'G E G:.5 G:.5 E G:.5 G:.5 E:.5 A:.5 G:.5 G:.5 E F:.5 F:.5 D:.5 D:.5 F:.5 F:.5 D G:.5 F:.5 E:.5 D:.5 E:.5 C:.5 C' },
+  bus: { beat: 390, notes: "C F F:.5 F:.5 F A C' A F:2 G E C:2 C' A F C F F:.5 F:.5 F A C' A F:2 G:2 C C F:3" },
+  star: { beat: 440, notes: 'C C G G A A G:2 F F E E D D C:2 G G F F E E D:2 G G F F E E D:2 C C G G A A G:2 F F E E D D C:2' },
+  lamb: { beat: 440, notes: 'E D C D E E E:2 D D D:2 E G G:2 E D C D E E E E D D E D C:2' },
+  joy: { beat: 440, notes: 'E E F G G F E D C C D E E D D:2 E E F G G F E D C C D E D C C:2' },
+  fingers: { beat: 520, notes: "C:.5 E:.5 G:.5 G:.5 C:.5 E:.5 G:.5 G:.5 A C' G:2 C':.5 G:.5 G C':.5 G:.5 G D D:.5 E:.5 C:2" }, // the painted hand
+};
+const CHOIR_SONGS = ['birthday', 'rain', 'bus', 'star', 'lamb', 'joy'];
+const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/* Counts a tune out: note({ letter, freq }, ms, number) for every note, then end(). Returns a function
+   that stops it. `beats`: only the beginning. */
+function playTune(id, note, end, beats = Infinity) {
+  const { beat, notes } = TUNES[id], list = notes.split(' ');
+  let k = 0, spent = 0, timer = null, due = performance.now();
+  const step = () => {
+    if (k >= list.length || spent >= beats || document.hidden) { timer = setTimeout(end, 0); return; }
+    const [, letter, flat, up, long] = /^([A-G])(b?)('?)(?::(.+))?$/.exec(list[k]);
+    const n = long ? +long : 1;
+    note({ letter, freq: 261.63 * 2 ** ((SEMITONES[letter] - (flat ? 1 : 0) + (up ? 12 : 0)) / 12) }, n * beat, k++);
+    spent += n;
+    if (performance.now() - due > 300) due = performance.now(); // the phone was asleep: go on from here, do not catch up
+    due += n * beat; // counted from the start, so the rhythm does not drift
+    timer = setTimeout(step, Math.max(0, due - performance.now()));
+  };
+  step();
+  return () => clearTimeout(timer);
+}
 
 function renderChoir() {
   const wrap = el('div', 'choir fill');
   const stage = el('div', 'tiles');
-  const songBtn = el('button', 'choir-song', iconSVG('song'));
-  songBtn.setAttribute('aria-label', 'Play a song');
+  const songs = el('div', 'choir-songs');
 
   const singing = CHOIR.map(() => null); // the voice each monster is singing with right now
   const singers = CHOIR.map((m) => {
@@ -280,9 +307,9 @@ function renderChoir() {
     return s;
   });
 
-  const start = (i) => {
+  const start = (i, freq = CHOIR_FREQ[i]) => {
     if (singing[i]) singing[i].stop();
-    const voice = singNote(CHOIR_FREQ[i], CHOIR_VOWELS[i]);
+    const voice = singNote(freq, CHOIR_VOWELS[i]);
     singing[i] = voice;
     singers[i].classList.add('singing');
     const note = el('span', 'choir-note', Math.random() < 0.5 ? '♪' : '♫');
@@ -317,32 +344,35 @@ function renderChoir() {
     });
   });
 
-  let songTimer = null;
+  let playing = null; // { btn, stop } of the song that sounds now
   const stopSong = () => {
-    clearTimeout(songTimer);
-    songTimer = null;
-    songBtn.classList.remove('playing');
+    if (!playing) return;
+    playing.stop();
+    playing.btn.classList.remove('playing');
+    playing = null;
   };
-  const playSong = () => {
-    const notes = CHOIR_SONGS[choirSong++ % CHOIR_SONGS.length].split(' ');
-    let k = 0;
-    songBtn.classList.add('playing');
-    const step = () => {
-      if (k >= notes.length || document.hidden) { stopSong(); return; }
-      const n = notes[k++];
-      const i = CHOIR_NOTES.indexOf(n[0]);
-      const ms = n.endsWith('-') ? 880 : 440;
-      const voice = start(i);
-      setTimeout(() => stop(i, voice), ms * 0.8);
-      songTimer = setTimeout(step, ms);
-    };
-    step();
-  };
-  makeTappable(songBtn, () => { if (songTimer) stopSong(); else playSong(); });
+  CHOIR_SONGS.forEach((id) => { // a picture for every song
+    const btn = el('button', 'choir-song', `<span>${iconSVG('s_' + id)}</span>`);
+    btn.setAttribute('aria-label', id);
+    btn.dataset.song = id;
+    makeTappable(btn, () => {
+      const same = playing && playing.btn === btn;
+      stopSong();
+      if (same) return;
+      btn.classList.add('playing');
+      const sing = ({ letter, freq }, ms) => {
+        const i = Math.min(CHOIR.length - 1, 'CDEFGAB'.indexOf(letter)); // nobody is called B: its neighbour helps
+        const voice = start(i, freq);
+        setTimeout(() => stop(i, voice), ms * 0.8);
+      };
+      playing = { btn, stop: playTune(id, sing, stopSong) };
+    });
+    songs.appendChild(btn);
+  });
 
-  wrap.append(stage, songBtn);
+  wrap.append(stage, songs);
   $screen.appendChild(wrap);
-  relayout = () => sizeTiles(stage, CHOIR.length, wrap.clientHeight - songBtn.offsetHeight - 12, 1.12);
+  relayout = () => sizeTiles(stage, CHOIR.length, wrap.clientHeight - songs.offsetHeight - 12, 1.12);
   relayout();
   leaveScreen = () => { stopSong(); singing.forEach((v) => v && v.stop()); };
 }
@@ -366,16 +396,22 @@ function renderYum() {
   const tray = el('div', 'yum-tray');
   let want = null;
   let busy = true;
+  let asking = null; // timer of this round's request, until it has been said
 
-  const ask = () => playVoice(`assets/monsters/${state.lang}_want_${want.key}.wav`,
-    state.lang === 'ru' ? `Хочу ${CANDY_RU[want.key]} конфетку!`
-      : `I want ${/^[aeiou]/.test(want.key) ? 'an' : 'a'} ${want.key} candy!`, state.lang);
-  const later = (fn, ms) => setTimeout(() => { if (wrap.isConnected) fn(); }, ms);
+  const ask = () => {
+    if (busy) return;
+    clearTimeout(asking);
+    asking = null;
+    playVoice(`assets/monsters/${state.lang}_want_${want.key}.wav`,
+      state.lang === 'ru' ? `Хочу ${CANDY_RU[want.key]} конфетку!`
+        : `I want ${/^[aeiou]/.test(want.key) ? 'an' : 'a'} ${want.key} candy!`, state.lang);
+  };
   const pickFrom = (list) => list[Math.floor(Math.random() * list.length)];
 
   const round = (askDelay) => {
     const key = pickFrom(CANDY_COLORS.filter((k) => !want || k !== want.key));
     want = findItem('colors', key);
+    pet.classList.remove('moody');
     pet.innerHTML = monsterSVG({
       color: want.hex, mouth: 1,
       body: Math.floor(Math.random() * MONSTER_BODIES.length),
@@ -392,7 +428,7 @@ function renderYum() {
     options.sort(() => Math.random() - 0.5).forEach((k) => tray.appendChild(candyButton(findItem('colors', k))));
     busy = false;
     freezeInput(HOLDOVER_FREEZE); // taps meant for the last round must not answer this one
-    later(() => { if (!busy) ask(); }, askDelay);
+    asking = later(wrap, ask, askDelay);
   };
 
   const candyButton = (c) => {
@@ -401,15 +437,18 @@ function renderYum() {
     makeTappable(b, () => {
       if (busy || !b.isConnected) return false; // no-op: refund tap cooldown
       if (c.key !== want.key) {
-        // not a mistake — it says its colour, the monster shakes its head and
+        // not a mistake — it says its colour, the monster makes a funny face and
         // the matching candy waves
         playVoice(`assets/colors/${state.lang}_${c.key}.wav`, c[state.lang], state.lang);
-        replay(pet, 'm-nope');
+        clearTimeout(asking); // one after another: the colour, the funny voice, then what it wants
+        react(pet, outOfHat('refused', REFUSED), asking ? ask : null, true);
         const right = tray.querySelector(`[data-candy="${want.key}"]`);
-        later(() => { if (!busy && right) replay(right, 'nudge'); }, 700);
+        later(wrap, () => { if (!busy && right) replay(right, 'nudge'); }, 700);
         return;
       }
       busy = true;
+      clearTimeout(asking);
+      makeFace(pet);
       pet.classList.add('singing'); // mouth wide open
       const from = b.getBoundingClientRect();
       const to = pet.getBoundingClientRect();
@@ -422,17 +461,24 @@ function renderYum() {
         if (!wrap.isConnected) return;
         b.style.visibility = 'hidden';
         pet.classList.remove('singing');
+        makeFace(pet, 'joy', 'chew');
         replay(pet, 'm-chew');
-        bubbleSound();
-        playVoice(`assets/monsters/${state.lang}_yum.wav`, state.lang === 'ru' ? 'Ням-ням-ням!' : 'Yum yum yum!', state.lang);
         sparkle(to.left + to.width / 2, to.top + to.height * 0.6);
-        later(() => round(700), 1700);
+        const how = outOfHat('candy', ['yum', 'sour', ...TREATED]);
+        if (how === 'yum') { // chews and says so
+          bubbleSound();
+          sayLine('yum');
+          afterVoice(pet, 1700, 3500, () => round(700));
+          return;
+        }
+        sfx.munch();
+        later(pet, () => react(pet, how, () => round(700)), 700);
       };
     });
     return b;
   };
 
-  makeTappable(pet, () => { if (busy) return false; ask(); });
+  makeTappable(pet, () => { if (busy) return false; makeFace(pet); ask(); });
   wrap.append(pet, tray);
   $screen.appendChild(wrap);
   round(1500); // the game's own name is being spoken first
