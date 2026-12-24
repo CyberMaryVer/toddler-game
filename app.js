@@ -38,6 +38,9 @@ const T = {
     feeding:   { ru: 'Покорми!',  en: 'Feed me!', tint: '#ffd2a8' },
     maker:     { ru: 'Мой монстрик', en: 'My monster', icon: () => monsterSVG(myMonster()),   tint: '#d9ccff' },
     choir:     { ru: 'Песенки',   en: 'Sing!',     icon: () => monsterSVG(CHOIR_MONSTER), tint: '#ffe28a' },
+    chat:      { ru: 'Поболтаем!', en: "Let's chat!", icon: () => chatIcon(),             tint: '#c4f0b5' },
+    teeth:     { ru: 'Чистим зубки', en: 'Brush teeth', icon: () => teethIcon(),          tint: '#ffc9dd' },
+    rides:     { ru: 'Поехали!',  en: "Let's go!", icon: () => rideIcon(),             tint: '#a9dcff' },
     yum:       { ru: 'Ням-ням',   en: 'Yum-yum',   icon: () => monsterSVG(YUM_MONSTER),   tint: '#b6ecff' },
   },
 };
@@ -45,9 +48,9 @@ const T = {
 /* the home screen is split into picture tabs, so every choice fits on one screen */
 const WORLDS = [
   { id: 'monsters', ru: 'Монстрики', en: 'Monsters', icon: () => monsterSVG(CHOIR_MONSTER), tint: '#cdbcff',
-    games: ['maker', 'choir', 'yum'] },
+    games: ['maker', 'choir', 'yum', 'chat', 'teeth'] },
   { id: 'play',  ru: 'Играть',   en: 'Play', tint: '#ffb3cd',
-    games: ['peekaboo', 'bubbles', 'feeding', 'memory', 'puzzle'] },
+    games: ['peekaboo', 'bubbles', 'feeding', 'rides', 'memory', 'puzzle'] },
   { id: 'art',   ru: 'Рисовать', en: 'Draw', tint: '#bdf0a0',
     games: ['coloring', 'drawing', 'colors', 'shapes'] },
   { id: 'words', ru: 'Слова',    en: 'Words', tint: '#ffd394',
@@ -144,6 +147,7 @@ function stopAllSound() {
    ready), speak `ttsText` with the device voice instead (or call it, if it is a function). */
 function playVoice(src, ttsText, ttsLang) {
   stopAllSound();
+  if (document.hidden) return;
   const own = ownVoice.get(src);
   const a = getAudio(own || src);
   const spare = () => { if (typeof ttsText === 'function') ttsText(); else speak(ttsText, ttsLang); };
@@ -185,6 +189,7 @@ function sayName(id, names) {
    instead of a machine-gun burst (sounds may overlap, never machine-gun). */
 let actx = null;
 function audioCtx() {
+  if (document.hidden) return null; // nobody is looking: no new sounds
   try {
     // iPhone: play like the recorded voices do, even with the ringer switch on silent
     if (!actx && navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -830,10 +835,12 @@ async function loadFamilyPack() {
     });
     if (familyStore.size && state.screen === 'family') render();
   } catch (e) { /* no pack yet */ }
+  try { Object.entries(JSON.parse(localStorage.getItem('tg-named-text')) || {}).forEach(([p, say]) => namedText.set('assets/' + p, say)); } catch (e) { /* no pack yet */ }
   if (location.hostname.endsWith('github.io')) return; // the public copy has no recordings
   try { // the editor's computer and the Google Cloud copy have the recordings themselves
     for (const w of await (await fetch('/words')).json()) {
       if (w.done) ownVoice.set('assets/' + w.path, `my-voice/${w.path}?v=${w.done}`);
+      if (w.path.startsWith('friends/') && !namedText.has('assets/' + w.path)) namedText.set('assets/' + w.path, w.say); // with the child's name, if it is known there
     }
   } catch (e) { /* a plain file server, or offline: the pack stays in use */ }
 }
@@ -859,6 +866,7 @@ async function importFamilyPack(file) {
   const words = names.filter((n) => n.startsWith('voice/')).length;
   const what = state.lang === 'ru' ? `семья: ${names.length - words}, слова: ${words}` : `family: ${names.length - words}, words: ${words}`;
   localStorage.setItem('tg-family-pack', new Date().toISOString().slice(0, 10) + ' · ' + what);
+  localStorage.setItem('tg-named-text', JSON.stringify(data.texts || {})); // phrases with the child's name, for the device voice
   await loadFamilyPack();
   return what;
 }
@@ -914,6 +922,9 @@ const RENDERERS = {
   maker: renderMaker,
   choir: renderChoir,
   yum: renderYum,
+  chat: renderChat,
+  teeth: renderTeeth,
+  rides: renderRides,
 };
 for (const topic of Object.keys(DATA.topics)) RENDERERS[topic] = () => renderVocab(topic);
 
@@ -963,6 +974,7 @@ function render() {
   document.body.classList.toggle('in-game', !home);
   $title.textContent = home ? T.appTitle[state.lang] : T.games[state.screen][state.lang];
   if (!home) document.body.style.setProperty('--sky', T.games[state.screen].tint);
+  $screen.dataset.game = state.screen;
   window.scrollTo(0, 0);
   setRoom();
   RENDERERS[state.screen]();
@@ -1039,7 +1051,15 @@ async function keepAwake() {
   } catch (e) { /* not critical */ }
 }
 document.addEventListener('pointerdown', keepAwake);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { // another app is in front: silence, engines and songs included
+    stopAllSound();
+    if (actx) actx.suspend().catch(() => { /* closed or interrupted already */ });
+    return;
+  }
+  keepAwake();
+  if (actx) audioCtx(); // wakes it up; an iPhone may want a tap first
+});
 
 /* ---------- auto-refresh once when a new version takes over ---------- */
 if ('serviceWorker' in navigator) {
@@ -1074,6 +1094,7 @@ function allAssetUrls() {
     CANDY_COLORS.forEach((c) => urls.push(`assets/monsters/${l}_want_${c}.wav`));
     Object.keys(LINES).forEach((line) => urls.push(`assets/monsters/${l}_${line}.wav`));
     Object.keys(REACTIONS).forEach((id) => urls.push(`assets/reactions/${l}_${id}.wav`));
+    Object.keys({ ...CHAT, ...TEETH_LINES }).forEach((id) => urls.push(`assets/friends/${l}_${id}.wav`));
   });
   DATA.family.forEach((p) => urls.push(`assets/family/${p.key}.wav`, `assets/family/${p.key}.png`, `assets/family/${p.key}.jpeg`));
   if (MANIFEST) {

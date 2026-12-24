@@ -48,6 +48,7 @@ fi
 
 # Upload project. The family's photos and voices (assets/family) and the recorded words
 # (my-voice) go along on purpose: this copy is the family's own. They are never in git.
+# The child's name (my-voice/name.txt) stays at home: there it is only heard in the recordings.
 echo "📦 Uploading project to VM..."
 TMPTAR="/tmp/toddler-game.tar.gz"
 tar -czf "$TMPTAR" \
@@ -57,6 +58,7 @@ tar -czf "$TMPTAR" \
     --exclude='.gemini' \
     --exclude='secrets.local.js' \
     --exclude='photos' \
+    --exclude='name.txt' \
     --exclude='asset-originals' \
     -C "$PROJECT_DIR" .
 

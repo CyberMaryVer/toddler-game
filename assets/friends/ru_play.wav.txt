@@ -1,0 +1,4 @@
+Voice recording (RU): say "{name}, поиграешь со мной?". Hint: "зови играть". Kind and funny, not scary.
+{name} is the child's name, or leave it out.
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.
+The current file is a silent 0.05-second placeholder — the game detects it and speaks with the device voice until you replace it. Keep the file name.

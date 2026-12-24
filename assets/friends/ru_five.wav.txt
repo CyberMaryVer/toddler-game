@@ -1,0 +1,3 @@
+Voice recording (RU): say "Дай пять!". Hint: "бодро". Kind and funny, not scary.
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.
+The current file is a silent 0.05-second placeholder — the game detects it and speaks with the device voice until you replace it. Keep the file name.

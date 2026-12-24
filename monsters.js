@@ -83,7 +83,7 @@ function monsterSVG(m) {
   const dark = shade(m.color, 0.66);
   return `<svg class="monster" viewBox="-6 -26 212 246" ${faceData(MONSTER_EYES[m.eyes], '100 154 1')} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <ellipse cx="66" cy="203" rx="25" ry="12" fill="${dark}"/><ellipse cx="134" cy="203" rx="25" ry="12" fill="${dark}"/>
-    <path d="M50 128 Q10 130 8 166 M150 128 Q190 130 192 166" fill="none" stroke="${dark}" stroke-width="17" stroke-linecap="round"/>
+    <g fill="none" stroke="${dark}" stroke-width="17" stroke-linecap="round"><path class="m-arm-l" d="M50 128 Q10 130 8 166"/><path class="m-arm-r" d="M150 128 Q190 130 192 166"/></g>
     ${MONSTER_TOPS[m.top](m.color, dark)}
     <path d="${MONSTER_BODIES[m.body]}" fill="${m.color}" stroke="${dark}" stroke-width="6" stroke-linejoin="round"/>
     <g fill="${dark}" opacity=".4"><circle cx="54" cy="174" r="8"/><circle cx="146" cy="170" r="9"/><circle cx="130" cy="186" r="5"/></g>

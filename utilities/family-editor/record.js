@@ -167,8 +167,9 @@ const GROUPS = [
   ['ui', 'Названия игр', 'это игра говорит в меню'],
   ['monsters', 'Фразы монстриков', 'говори весело: голос сам станет повыше, как у монстрика'],
   ['reactions', 'Реакции монстриков и зверят', 'голос сам станет повыше'],
+  ['friends', 'Монстрики разговаривают', 'голос сам станет повыше'],
 ];
-const HIGHER = ['monsters', 'reactions'];
+const HIGHER = ['monsters', 'reactions', 'friends'];
 const SHAPES = { circle: '●', square: '■', triangle: '▲', star: '★', heart: '♥', oval: '⬬', rectangle: '▬', diamond: '◆' }; // drawn as text
 
 let words = [];  // { path, say, done, topic, title, hint, before }
@@ -190,6 +191,7 @@ const say = (text, kind = '') => { $('status').textContent = text; $('status').c
 
 function picture(w) {
   const box = $('picture'), key = w.path.split('/').pop().replace(/^ru_|\.wav$/g, '');
+  box.classList.remove('moody');
   const sign = (text, color) => `<b class="sign" style="color:${color}">${text}</b>`;
   const item = (DATA.topics[w.topic] || DATA[w.topic] || []).find((i) => i.key === key);
   if (w.topic === 'letters') box.innerHTML = sign(DATA.lettersRu[parseInt(key, 10) - 1][0], '#2f9bff');
@@ -199,9 +201,16 @@ function picture(w) {
   else if (w.topic === 'reactions') { // the face this sound belongs to
     box.innerHTML = monsterSVG(YUM_MONSTER);
     if (REACTIONS[key]) makeFace(box, REACTIONS[key].eyes, REACTIONS[key].lips);
+  } else if (TEETH_LINES[key]) {
+    box.innerHTML = teethSVG(TEETH_CAST[0]);
+  } else if (w.topic === 'friends') { // the one who says it
+    const line = CHAT[key], ids = Object.keys(CHAT);
+    box.innerHTML = monsterSVG(CHAT_CAST[Math.max(0, ids.indexOf(key)) % CHAT_CAST.length] || CHOIR_MONSTER);
+    if (line) makeFace(box, line.eyes, line.lips);
   } else if (w.topic === 'monsters' || !item) {
     const id = key.replace(/^world_/, 'w_');
-    box.innerHTML = w.topic === 'ui' && ICONS[id] ? iconSVG(id, 'ru') : monsterSVG(key === 'yum' ? YUM_MONSTER : CHOIR_MONSTER);
+    const own = { chat: chatIcon, teeth: teethIcon, rides: rideIcon }[key];
+    box.innerHTML = w.topic === 'ui' && own ? own() : w.topic === 'ui' && ICONS[id] ? iconSVG(id, 'ru') : monsterSVG(key === 'yum' ? YUM_MONSTER : CHOIR_MONSTER);
   } else {
     box.innerHTML = thingSVG(item);
     if (DRAWN_TOPICS.includes(w.topic)) return;
@@ -294,7 +303,8 @@ async function listen(w) {
 
 const wait = (skip = 25) => { // for the word on the stage
   const old = ear;
-  const pause = word().topic === 'reactions' ? 1.1 : /[ ,]/.test(word().say) ? 0.85 : 0.6; // «а-а… апчхи!» has a pause inside
+  const text = word().say; // «а-а… апчхи!» and «Я хочу спать. Спокойной ночи!» have a pause inside
+  const pause = word().topic === 'reactions' ? 1.1 : /[.!?] /.test(text) ? 1.3 : /[ ,]/.test(text) ? 0.85 : 0.6;
   ear = new Ear(mic.ctx.sampleRate, pause, skip);
   if (old) { ear.room = old.room; ear.noise = old.noise; }
   mode('wait'); say(ear.ready ? 'Говори' : 'Тихо, слушаю комнату…');
@@ -445,8 +455,9 @@ document.addEventListener('click', (e) => { const b = e.target.closest('button, 
     say('Эта страница работает только из запущенного редактора: http://localhost:3042/record.html', 'bad');
     return;
   }
-  const mood = (w) => Object.keys(REACTIONS).indexOf(w.path.replace(/^reactions\/ru_|\.wav$/g, '')); // tasty sounds first, not by the alphabet
-  list.sort((a, b) => mood(a) - mood(b));
+  // as in the game, not by the alphabet
+  const order = [...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`), ...Object.keys({ ...CHAT, ...TEETH_LINES }).map((id) => `friends/ru_${id}.wav`)];
+  list.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
   words = GROUPS.flatMap(([topic, title, hint = '']) => list.filter((w) => w.path.split('/')[0] === topic).map((w) => ({ ...w, topic, title, hint: [w.hint, hint].filter(Boolean).join(' · ') })));
   buildList();
   show(Math.max(0, words.findIndex((w) => !w.done)));

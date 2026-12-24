@@ -62,6 +62,15 @@ app.use('/toddler-game', express.static(GAME_ROOT));
 // The game reads this list to know which words to play in the parent's voice.
 const VOICE_DIR = path.join(GAME_ROOT, 'my-voice');
 
+// Some phrases call the child by name: "Привет, {name}!". The name is kept with the recordings
+// (my-voice/name.txt), never in git; without it the phrase is said without a name.
+function withName(text) {
+  let name = '';
+  try { name = fs.readFileSync(path.join(VOICE_DIR, 'name.txt'), 'utf8').trim(); } catch (e) { /* no name */ }
+  if (name) return text.replace(/\{name\}/g, name);
+  return text.replace(/, \{name\}/g, '').replace(/^\{name\}, (.)/, (all, first) => first.toUpperCase());
+}
+
 function wordList() {
   const words = [];
   const read = (rel, pattern) => {
@@ -73,7 +82,7 @@ function wordList() {
       const file = `${rel}/${name.slice(0, -4)}`;
       let done = 0;
       try { done = Math.round(fs.statSync(path.join(VOICE_DIR, file)).mtimeMs); } catch (e) { /* not recorded yet */ }
-      words.push({ path: file, say: m[1], hint: how ? how[1] : undefined, done });
+      words.push({ path: file, say: withName(m[1]), hint: how ? how[1] : undefined, done });
     }
   };
   for (const dir of fs.readdirSync(path.join(GAME_ROOT, 'assets'), { withFileTypes: true })) {
@@ -103,7 +112,7 @@ const PLACEHOLDER_PNG = Buffer.from(
   'base64'
 );
 
-for (const file of ['data.js', 'monsters.js', 'icons.js', 'things.js', 'moods.js']) { // the editor pages use the game's own code
+for (const file of ['data.js', 'monsters.js', 'icons.js', 'things.js', 'moods.js', 'friends.js', 'rides.js']) { // the editor pages use the game's own code
   app.get('/' + file, (req, res) => res.sendFile(path.join(__dirname, '../..', file)));
 }
 
@@ -240,7 +249,7 @@ app.delete('/words', knownWord, (req, res) => {
 app.get('/family-pack.json', (req, res) => {
   try {
     const dir = path.join(GAME_ROOT, 'assets', 'family');
-    const files = {};
+    const files = {}, texts = {}; // texts: phrases with the child's name, for the device voice
     for (const name of fs.readdirSync(dir)) {
       if (!/\.(jpe?g|png|wav)$/i.test(name)) continue;
       const p = path.join(dir, name);
@@ -248,12 +257,13 @@ app.get('/family-pack.json', (req, res) => {
       files[name] = fs.readFileSync(p).toString('base64');
     }
     for (const w of wordList()) {
+      if (w.path.startsWith('friends/')) texts[w.path] = w.say;
       if (w.done) files['voice/' + w.path] = fs.readFileSync(path.join(VOICE_DIR, w.path)).toString('base64');
     }
     // date and time in the name: the second download must not be mixed up with the first
     const stamp = new Date().toLocaleString('sv-SE').slice(0, 16).replace(/[ :]/g, '-');
     res.setHeader('Content-Disposition', `attachment; filename="family-pack-${stamp}.json"`);
-    res.json({ kind: 'igralochka-family-pack', version: 2, created: new Date().toISOString().slice(0, 10), files });
+    res.json({ kind: 'igralochka-family-pack', version: 2, created: new Date().toISOString().slice(0, 10), files, texts });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Failed to build family pack.', error: error.message });

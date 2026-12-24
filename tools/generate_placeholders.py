@@ -179,6 +179,7 @@ UI_NAMES = [
     ("memory", "Find the pairs", "Найди пару"), ("puzzle", "Puzzle", "Пазл"),
     ("feeding", "Feed me!", "Покорми!"), ("maker", "My monster", "Мой монстрик"),
     ("choir", "Let's sing!", "Песенки"), ("yum", "Yum yum!", "Ням-ням!"),
+    ("chat", "Let's chat!", "Поболтаем!"), ("teeth", "Let's brush teeth!", "Чистим зубки!"), ("rides", "Let's go!", "Поехали!"),
     ("world_monsters", "Monsters", "Монстрики"), ("world_play", "Let's play!", "Играть"),
     ("world_art", "Let's draw!", "Рисовать"), ("world_words", "Words", "Слова"),
     ("world_learn", "Let's learn!", "Учиться"),
@@ -196,6 +197,36 @@ MONSTER_LINES = [
     # said by the fed animal and by the painted hand (texts as LINES in play.js)
     ("thanks", "Thank you! Yummy!", "Спасибо! Вкусно!"),
     ("hello", "Hello!", "Привет!"),
+]
+
+# What the monsters say to the child: assets/friends/{en,ru}_<id>.wav (ids as in friends.js).
+# {name} is the child's name. It is not in this project: the recording page and the game take it
+# from my-voice/name.txt; without that file the phrase is said without a name.
+FRIEND_LINES = [ # id, en, ru, how to say it (shown on the recording page)
+    ("hello", "Hello, {name}!", "Привет, {name}!", "радостно, как лучшему другу"),
+    ("how", "{name}, how are you?", "{name}, как твои дела?", "с интересом"),
+    ("today", "{name}, what did you do today?", "{name}, что ты сегодня делала?", "с любопытством"),
+    ("play", "{name}, will you play with me?", "{name}, поиграешь со мной?", "зови играть"),
+    ("dance", "Let's dance!", "Давай танцевать!", "весело, пританцовывая"),
+    ("miss", "I missed you!", "Я по тебе скучал!", "ласково, как будто обнимаешь"),
+    ("smile", "What a lovely smile you have!", "Какая у тебя красивая улыбка!", "с восхищением"),
+    ("trick", "Look what I can do!", "Смотри, как я умею!", "хвастливо: сейчас будет кувырок"),
+    ("hide", "Where am I? Find me!", "А где я? Найди меня!", "хитро, ты спрятался за кустик"),
+    ("love", "{name}, I love you!", "{name}, я тебя люблю!", "нежно"),
+    ("jump", "Let's jump! Hop, hop!", "Давай прыгать! Прыг-скок!", "подпрыгивая"),
+    ("tickle", "Tickle me!", "Пощекочи меня!", "смешливо"),
+    ("bubbles", "Catch the bubbles!", "Лови пузыри!", "азартно"),
+    ("five", "High five!", "Дай пять!", "бодро"),
+    ("sing", "Sing with me! La-la-la!", "Спой со мной! Ля-ля-ля!", "ля-ля-ля напой"),
+    ("night", "I'm sleepy. Good night!", "Я хочу спать. Спокойной ночи!", "сонно, можно зевнуть"),
+    ("gift", "{name}, this is for you!", "{name}, это тебе!", "даришь игрушку"),
+    ("proud", "{name}, you are doing great!", "{name}, какая ты молодец!", "с гордостью"),
+    # brushing a monster's teeth
+    ("teeth_ask", "Please brush my teeth!", "Почисти мне зубки!", "просит монстрик с грязными зубами"),
+    ("teeth_tickle", "Oh, that tickles!", "Ой, щекотно!", "смеясь: щётка щекочет"),
+    ("teeth_rinse", "And now some water!", "А теперь водичка!", "пора полоскать рот"),
+    ("teeth_clean", "Thank you! My teeth are shining!", "Спасибо! Зубки блестят!", "радостно, гордясь зубами"),
+    ("teeth_you", "{name}, have you brushed your teeth?", "{name}, а ты почистила зубки?", "ласково, с улыбкой"),
 ]
 
 # How monsters and animals answer: assets/reactions/{en,ru}_<id>.wav (ids as in moods.js).
@@ -420,6 +451,15 @@ def main() -> None:
                 put_media(p, wav)
                 put_txt(p.with_name(p.name + ".txt"),
                         f'Voice recording ({lang.upper()}): say "{text}". {how}.\n{VOICE_FORMAT}\n{WAV_NOTE}')
+
+    for key, en, ru, hint in FRIEND_LINES:
+        for lang, text in (("en", en), ("ru", ru)):
+            p = ASSETS / "friends" / f"{lang}_{key}.wav"
+            put_media(p, wav)
+            put_txt(p.with_name(p.name + ".txt"),
+                    f'Voice recording ({lang.upper()}): say "{text}". Hint: "{hint}". Kind and funny, not scary.\n'
+                    + ("{name} is the child's name, or leave it out.\n" if "{name}" in text else "")
+                    + f"{VOICE_FORMAT}\n{WAV_NOTE}")
 
     for key, en, ru, hint in REACTION_LINES:
         for lang, text in (("en", en), ("ru", ru)):
