@@ -791,10 +791,10 @@ main {
 .friend-in { height: 100%; pointer-events: none; transform-origin: 50% 90%; transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
 .friend.front .friend-in { transform: scale(1.12); }
 .friend.listens .friend-in { transform: scale(1.2) rotate(-5deg); }
-.talking .m-sing { display: block; transform-box: fill-box; transform-origin: center; animation: talk 0.17s ease-in-out infinite alternate; }
-.talking .m-mouth, .talking .mood-lips, .friend.singing .mood-lips { display: none; }
-.friend.singing .m-sing, .friend.talking .m-sing { display: block; }
-@keyframes talk { from { transform: scale(0.95, 0.35); } to { transform: scale(0.9, 0.95); } }
+/* the mouth is moved by the voice itself, see moveLips */
+.friend.speaks .m-sing { display: block; transform-box: fill-box; transform-origin: center; }
+.friend.speaks .m-mouth, .friend.speaks .mood-lips, .friend.singing .mood-lips { display: none; }
+.friend.singing .m-sing { display: block; }
 .friend.hid { clip-path: inset(-30% -20% 4% -20%); }
 .friend.hid .friend-in { transform: translateY(74%); }
 .friend.hid.peeps .friend-in { transform: translateY(34%); }
@@ -811,7 +811,7 @@ main {
 .chat-thing > span { display: block; width: 100%; height: 100%; pointer-events: none; animation: bob 1.1s ease-in-out infinite alternate; }
 
 /* ---------- brushing teeth ---------- */
-.teeth { position: relative; gap: 8px; touch-action: none; }
+.teeth { --gh: clamp(84px, 19%, 150px); position: relative; gap: 8px; touch-action: none; }
 .teeth-stage { flex: 1; min-height: 0; width: 100%; }
 .teeth-pet { position: relative; height: 100%; }
 .t-mood .m-eyes { display: none; }
@@ -824,15 +824,20 @@ main {
 .t-water.full { transform: none; }
 .t-water path { animation: t-wave 0.5s linear infinite; }
 @keyframes t-wave { to { transform: translateX(48px); } }
-.teeth-shelf { flex: none; width: 100%; height: clamp(84px, 19%, 150px); display: flex; justify-content: flex-start; padding: 0 6%; }
-.teeth-glass { height: 100%; aspect-ratio: 110 / 130; padding: 0; background: none; opacity: 0.55; transition: opacity 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.6, 1); transform-origin: 30% 100%; }
-.teeth-glass svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; position: relative; z-index: 6; }
-.teeth.rinse .teeth-glass { opacity: 1; transform: scale(1.3); }
+.teeth-shelf { flex: none; width: 100%; height: var(--gh); } /* room for the glass and the brush */
+.teeth-glass { --gs: 1.3; position: absolute; z-index: 4; left: 6%; top: calc(100% - var(--gh)); height: var(--gh); aspect-ratio: 110 / 130; padding: 0; background: none; opacity: 0.55; touch-action: none; transition: left 0.45s, top 0.45s, opacity 0.3s, transform 0.4s; }
+.teeth-glass svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: transform 0.4s; }
+.teeth.rinse .teeth-glass { opacity: 1; z-index: 6; transform: translate(6%, -15%) scale(1.3); }
+.teeth.happy .teeth-glass { opacity: 1; z-index: 6; }
+/* carried by a finger: its middle is where the finger is, from the first moment */
+.teeth .teeth-glass.busy { opacity: 1; z-index: 6; transform: scale(var(--gs)); transition: opacity 0.2s, transform 0.2s; }
+.teeth.rinse .teeth-glass.busy { transition: none; }
+.teeth .teeth-glass.pours { transition: left 0.3s, top 0.3s, transform 0.3s; }
+.teeth-glass.pours svg { transform: rotate(var(--tip)); transition: transform 0.4s 0.25s; }
 .teeth-brush { --bw: clamp(210px, 62vw, 380px); position: absolute; z-index: 5; width: var(--bw); left: calc(94% - var(--bw)); top: calc(100% - var(--bw) * 0.3); pointer-events: none; transition: left 0.35s, top 0.35s, opacity 0.2s; }
 .teeth-brush svg { display: block; width: 100%; overflow: visible; transform-origin: 18% 40%; transition: transform 0.2s; }
 .teeth-brush.busy { transition: none; margin: calc(var(--bw) * -0.12) 0 0 calc(var(--bw) * -0.17); }
 .teeth-brush.busy svg { transform: rotate(24deg); }
-.teeth.happy .teeth-glass { opacity: 1; }
 .teeth.rinse .teeth-brush, .teeth.happy .teeth-brush { opacity: 0; }
 
 /* ---------- plane, helicopter, car ---------- */
@@ -871,11 +876,12 @@ main {
 @media (orientation: landscape) and (max-height: 480px) {
   .teeth { flex-direction: row; }
   .teeth-stage { height: 100%; }
-  .teeth-shelf { width: 15%; height: 100%; align-items: flex-end; order: -1; padding: 0; }
-  .teeth-glass { height: 44%; }
+  .teeth { --gh: 36%; }
+  .teeth-shelf { width: 15%; height: 100%; order: -1; }
+  .teeth-glass { left: 0; }
   .teeth-stage { padding-right: 15%; }
   .teeth-brush { --bw: clamp(150px, 25vw, 200px); left: calc(100% - var(--bw)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .talking .m-sing, .friend.asleep .friend-in, .chat-prop.paw, .chat-thing > span, .ride > span > svg, .ride-cloud, .t-water path, .rotor, .propeller, .tail-rotor, .goes .wheel { animation: none !important; }
+  .friend.asleep .friend-in, .chat-prop.paw, .chat-thing > span, .ride > span > svg, .ride-cloud, .t-water path, .rotor, .propeller, .tail-rotor, .goes .wheel { animation: none !important; }
 }

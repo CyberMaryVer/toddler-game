@@ -317,6 +317,7 @@ function tasteOf(key) { // a lemon is always sour; the others only every other t
 }
 
 function renderFeeding() {
+  warmVoices(moodVoices());
   const foods = [];
   DATA.topics.fruits.forEach((it) => foods.push({ cat: 'fruits', it }));
   DATA.topics.food.filter((it) => it.key !== 'water').forEach((it) => foods.push({ cat: 'food', it }));

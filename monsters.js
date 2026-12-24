@@ -391,6 +391,7 @@ function candySVG(hex) {
 }
 
 function renderYum() {
+  warmVoices(moodVoices());
   const wrap = el('div', 'yum fill');
   const pet = el('button', 'yum-pet');
   const tray = el('div', 'yum-tray');

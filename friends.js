@@ -12,12 +12,33 @@ const namedText = new Map(); // assets/friends/<file> -> the same phrase with th
 function sayFriend(id, texts) {
   const src = `assets/friends/${state.lang}_${id}.wav`;
   playVoice(src, namedText.get(src) || texts[state.lang], state.lang);
+  warmVoices([src]); // tapped before it was fetched: the mouth needs its shape next
+}
+
+const friendVoices = (ids) => ids.map((id) => `assets/friends/${state.lang}_${id}.wav`);
+
+/* The mouth follows the voice itself: it opens with the first sound (which may come later than the tap)
+   and shuts in the pauses. */
+function moveLips(pet, talks) {
+  const lips = pet.querySelector('.m-sing');
+  let wide = 0, heardAt = 0;
+  const frame = (now) => {
+    const on = pet.isConnected && talks(), loud = on ? voiceLoudness() : 0;
+    if (loud > 0.12) heardAt = now;
+    const open = heardAt && now - heardAt < 140; // not between two syllables
+    pet.classList.toggle('speaks', !!(on && open));
+    if (!on) { lips.style.transform = ''; return; }
+    wide += (Math.min(1, loud * 1.5) - wide) * 0.45;
+    lips.style.transform = `scale(0.94, ${(0.25 + 0.75 * wide).toFixed(2)})`;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 /* ---------- arms: both hang from the shoulders, so they can wave, hug and clap ---------- */
 const ARM_MOVES = { // turns of the right arm; the left one mirrors them. one: only the arm towards the middle of the screen
   wave: { one: true, turns: [0, 112, 140, 104, 140, 104, 140, 104, 0], ms: 2100 },
-  hug: { turns: [0, 66, 78, 66, 78, 0], longer: 0.25, ms: 1900 },
+  hug: { turns: [0, 66, 78, 66, 78, 0], longer: 0.1, ms: 1900 },
   up: { turns: [0, 128, 104, 128, 104, 128, 0], ms: 1700 },
   show: { one: true, turns: [0, 74, 66, 74, 66, 0], ms: 2200 },
 };
@@ -129,7 +150,7 @@ function renderChat() {
     wave: { begin: (pet) => { moveArms(pet, 'wave'); others(pet).forEach((p, i) => later(p, () => moveArms(p, 'wave'), 500 + i * 160)); } },
     lean: { begin: (pet) => replay(pet, 'm-lean') },
     think: { begin: (pet) => { replay(pet, 'm-tilt'); moveArms(pet, 'show'); } },
-    hug: { begin: (pet) => { moveArms(pet, 'hug'); replay(pet, 'm-lean'); scatter(pet, 'heart', 5, ...at(pet), 0.6); } },
+    hug: { begin: (pet) => { moveArms(pet, 'hug'); scatter(pet, 'heart', 5, ...at(pet), 0.6); } },
     love: { begin: (pet) => { replay(pet, 'm-beats'); step(() => { blip(700, 1900, 0.07, 0.1); scatter(pet, 'heart', 6, ...at(pet), 0.6); }, 900); } },
     flowers: { begin: (pet) => { moveArms(pet, 'show'); [200, 900].forEach((ms) => step(() => scatter(pet, 'flower', 5, ...at(pet), 0.6), ms)); } },
     clap: {
@@ -243,7 +264,8 @@ function renderChat() {
       then: (pet) => {
         makeFace(pet, 'joy', 'grin');
         const mine = show;
-        let laughs = 0, laughing = false, rubbed = 0, last = null;
+        let laughs = 0, laughing = false, rubbed = 0;
+        const last = new Map(); // every finger tickles for itself
         const laugh = () => {
           mine.until = Date.now() + 5000;
           if (laughing) { replay(pet, 'm-shake'); return; } // the laugh itself is heard to its end
@@ -254,9 +276,10 @@ function renderChat() {
         };
         const rub = (e) => { // real tickling: a finger that moves to and fro
           const r = pet.getBoundingClientRect(), on = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
-          if (!e.buttons || !on) { last = null; return; }
-          if (last && last.id === e.pointerId) rubbed += Math.hypot(e.clientX - last.x, e.clientY - last.y);
-          last = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          if (!e.buttons || !on) { last.delete(e.pointerId); return; }
+          const p = last.get(e.pointerId);
+          if (p) rubbed += Math.hypot(e.clientX - p.x, e.clientY - p.y);
+          last.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (rubbed > 60) { rubbed = 0; if (laughing) mine.until = Date.now() + 5000; else laugh(); }
         };
         document.addEventListener('pointermove', rub, { passive: true });
@@ -319,6 +342,7 @@ function renderChat() {
     makeFace(pet, line.eyes, line.lips);
     pet.classList.add('front', 'talking');
     sayFriend(id, line);
+    moveLips(pet, () => show === mine && pet.classList.contains('talking'));
     scene.begin(pet);
     afterVoice(pet, scene.min || 1300, 8000, () => {
       if (show !== mine) return;
@@ -362,10 +386,12 @@ function renderChat() {
     fit();
   };
   leaveScreen = endShow;
+  if (!hats.chat || !hats.chat.length) hats.chat = [...shuffled(Object.keys(CHAT).filter((id) => id !== 'hello')), 'hello'];
+  warmVoices([...friendVoices([...hats.chat].reverse()), ...moodVoices(), ...friendVoices(Object.keys(CHAT))]); // in the order in which they will be said
   /* the first one says hello by itself, when the name of the game has been said */
   afterVoice(room, 1300, 3500, () => {
     if (touched || show || document.hidden) return;
-    if (!hats.chat || !hats.chat.length) hats.chat = shuffled(Object.keys(CHAT).filter((id) => id !== 'hello'));
+    hats.chat = hats.chat.filter((id) => id !== 'hello');
     talk(pets[0], 'hello');
   });
   idleHint = () => {
@@ -445,16 +471,17 @@ function renderTeeth() {
   const brush = el('div', 'teeth-brush', BRUSH_SVG());
   const glass = el('button', 'teeth-glass', GLASS_SVG());
   glass.setAttribute('aria-label', 'Water');
-  const shelf = el('div', 'teeth-shelf');
-  shelf.append(glass);
   stage.append(pet);
-  wrap.append(stage, shelf, brush);
+  wrap.append(stage, el('div', 'teeth-shelf'), glass, brush);
   $screen.appendChild(wrap);
 
-  let phase = 'wait';        // wait → brush → rinse → happy
+  let phase = 'wait';        // wait → brush (→ sip → brush) → rinse → happy (→ listen)
   let clean = [];            // 0…1 for every tooth
   let began = 0, tickled = false, rounds = 0;
   const fingers = new Map(); // pointerId -> { x, y }: the one that moves has the brush, a resting thumb does not
+  let holder = null, heldAt = 0; // the finger with the brush keeps it while it moves; the others clean as well, but do not pull it away
+  let cup = null;            // { id, x, y, moved }: the finger that carries the glass
+  let cupAt = 0, cupTimer = null, pouring = false, wayShown = null;
   let asked = false;         // the water has been asked for
   let hints = 0;             // how often the brush has waved for this monster
   let strokeAt = 0, foam = 0, homeTimer = null;
@@ -468,6 +495,38 @@ function renderTeeth() {
     part('.t-eyes').innerHTML = mood ? `<g transform="translate(50 0)">${MOOD_EYES[mood](list.map(([x, y, r]) => [x - 50, y, r]))}</g>` : '';
   };
   const rest = () => { brush.classList.remove('busy'); brush.style.left = brush.style.top = ''; };
+  const stopTheWay = () => { if (wayShown) wayShown.cancel(); wayShown = null; };
+  const cupHome = () => { pouring = false; stopTheWay(); glass.classList.remove('busy', 'pours'); glass.style.left = glass.style.top = ''; };
+  const putCup = (cx, cy, size = phase === 'rinse' ? 1.3 : 1.15) => { // the middle of the glass comes to this place of the page
+    const r = wrap.getBoundingClientRect();
+    glass.style.setProperty('--gs', size.toFixed(2));
+    glass.classList.add('busy');
+    glass.style.left = cx - r.left - glass.offsetWidth / 2 + 'px';
+    glass.style.top = cy - r.top - glass.offsetHeight / 2 + 'px';
+  };
+  const atMouth = (cx, cy) => {
+    const p = new DOMPoint(cx, cy).matrixTransform(part('svg').getScreenCTM().inverse());
+    return p.x > 40 && p.x < 260 && p.y > 150 && p.y < 306;
+  };
+  const pour = () => { // it tips over the mouth, on the side it came from
+    const g = glass.getBoundingClientRect(), m = part('svg').getScreenCTM();
+    const left = g.left + g.width / 2 < new DOMPoint(150, 0).matrixTransform(m).x;
+    const p = new DOMPoint(left ? 66 : 234, 172).matrixTransform(m);
+    cup = null;
+    pouring = true;
+    stopTheWay();
+    clearTimeout(cupTimer);
+    glass.style.setProperty('--tip', left ? '74deg' : '-74deg');
+    glass.classList.add('pours');
+    putCup(p.x, p.y, Math.max(0.7, Math.min(1.3, (112 * m.a) / glass.offsetHeight))); // as big as fits beside the eyes
+    cupTimer = setTimeout(cupHome, 1900);
+  };
+  const showTheWay = () => { // the glass starts towards the mouth and comes back
+    const g = glass.getBoundingClientRect(), p = new DOMPoint(150, 230).matrixTransform(part('svg').getScreenCTM());
+    const to = `translate(${((p.x - g.left - g.width / 2) * 0.35).toFixed(0)}px, ${((p.y - g.top - g.height / 2) * 0.35).toFixed(0)}px) rotate(8deg)`;
+    stopTheWay();
+    wayShown = glass.firstChild.animate([{ transform: 'none' }, { transform: to, offset: 0.4 }, { transform: to, offset: 0.55 }, { transform: 'none' }], { duration: 1500, easing: 'ease-in-out' });
+  };
 
   const newMonster = (wait) => {
     pet.innerHTML = teethSVG(TEETH_CAST[outOfHat('teeth', TEETH_CAST.map((m, i) => String(i)))]);
@@ -479,6 +538,10 @@ function renderTeeth() {
     phase = 'brush';
     wrap.classList.remove('rinse', 'happy');
     rest();
+    if (!cup) { // a glass in the hand stays there
+      clearTimeout(cupTimer);
+      cupHome();
+    }
     replay(pet, 'm-enter');
     freezeInput(HOLDOVER_FREEZE);
     const mine = part('svg');
@@ -556,16 +619,20 @@ function renderTeeth() {
       afterVoice(wrap, 1200, 7500, () => {
         if (!still()) return;
         asked = true;
-        later(wrap, () => { if (still()) rinse(); }, 6000); // nobody has to know what the glass is for
+        cupAt = Date.now();
+        if (!cup) showTheWay();
+        const wait = () => later(wrap, () => { // nobody has to know what the glass is for: in the end it comes by itself
+          if (!still()) return;
+          if (Date.now() - cupAt < (cup && cup.moved ? 20000 : 8000)) wait(); else rinse();
+        }, 700);
+        wait();
       });
     });
   };
   const rinse = () => {
     phase = 'happy';
     wrap.classList.replace('rinse', 'happy');
-    const a = glass.getBoundingClientRect(), b = pet.getBoundingClientRect();
-    glass.firstChild.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width * 0.62 - a.left}px, ${b.top + b.height * 0.42 - a.top}px) rotate(-10deg) scale(1.1)`, offset: 0.3 },
-      { transform: `translate(${b.left + b.width * 0.6 - a.left}px, ${b.top + b.height * 0.42 - a.top}px) rotate(-75deg) scale(1.1)`, offset: 0.5 }, { transform: `translate(${b.left + b.width * 0.6 - a.left}px, ${b.top + b.height * 0.42 - a.top}px) rotate(-75deg) scale(1.1)`, offset: 0.75 }, { transform: 'none' }], { duration: 2400, easing: 'ease-in-out' });
+    pour();
     const water = part('.t-water');
     later(pet, () => {
       eyes('squeeze');
@@ -603,6 +670,25 @@ function renderTeeth() {
     }, 4100);
   };
 
+  const gulp = () => {
+    const water = part('.t-water');
+    later(pet, () => { sfx.slurp(); water.classList.add('full'); }, 800);
+    later(pet, () => water.classList.remove('full'), 1900);
+  };
+  const sip = () => { // the water came before the brushing is done: also good, it drinks a little
+    phase = 'sip';
+    fingers.clear();
+    rest();
+    pour();
+    gulp();
+    later(pet, () => eyes('bliss'), 800);
+    later(pet, () => {
+      eyes();
+      phase = 'brush';
+      if (!voiceBusy()) say('teeth_ask');
+    }, 2700);
+  };
+
   const glad = () => {
     phase = 'happy';
     const r = pet.getBoundingClientRect();
@@ -616,28 +702,64 @@ function renderTeeth() {
   const hold = (e) => {
     const r = wrap.getBoundingClientRect();
     clearTimeout(homeTimer);
+    holder = e.pointerId;
+    heldAt = Date.now();
     brush.classList.add('busy');
     brush.style.left = e.clientX - r.left + 'px';
     brush.style.top = e.clientY - r.top + 'px';
   };
   const LIFT = 14; // the bristles are a little above the finger, so the child sees them
   wrap.addEventListener('pointerdown', (e) => {
-    if (phase !== 'brush' || Date.now() < inputFreezeUntil) return;
+    if (Date.now() < inputFreezeUntil) return;
+    const onGlass = !!e.target.closest('.teeth-glass');
+    if (onGlass || (phase === 'rinse' && asked)) { // the glass can be taken at any time, only not while it pours
+      if (cup && cup.moved && Date.now() - cupAt < 300) return; // a thumb does not pull it out of the hand that carries it
+      popSound();
+      if (pouring) return;
+      cup = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+      cupAt = Date.now();
+      clearTimeout(cupTimer);
+      stopTheWay();
+      if (onGlass) return;
+      if (atMouth(e.clientX, e.clientY)) rinse(); else putCup(e.clientX, e.clientY);
+      return;
+    }
+    if (phase === 'rinse') { popSound(); replay(glass.firstChild, 'm-hop'); return; } // first the request is heard; whoever still brushes would miss it
+    if (phase !== 'brush') return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     hold(e);
     rub(e.clientX, e.clientY - LIFT, pet.clientWidth * 0.2); // a tap brushes too
   });
   const move = (e) => {
+    if (cup && e.pointerId === cup.id) {
+      if (!cup.moved && Math.hypot(e.clientX - cup.x, e.clientY - cup.y) < 8) return;
+      cup.moved = true;
+      cupAt = Date.now();
+      putCup(e.clientX, e.clientY);
+      if (!atMouth(e.clientX, e.clientY)) return;
+      if (phase === 'rinse') rinse();
+      else if (phase === 'brush') sip();
+      else { pour(); gulp(); } // it has had its rinse: one more gulp, nothing else changes
+      return;
+    }
     const finger = fingers.get(e.pointerId);
     if (!finger || phase !== 'brush') return;
     const way = Math.hypot(e.clientX - finger.x, e.clientY - finger.y);
     if (way < 3) return;
     finger.x = e.clientX;
     finger.y = e.clientY;
-    hold(e);
+    if (e.pointerId === holder || !fingers.has(holder) || Date.now() - heldAt > 300) hold(e);
     rub(e.clientX, e.clientY - LIFT, Math.min(way, 90));
   };
   const drop = (e) => {
+    if (cup && e.pointerId === cup.id) {
+      const only = e.type === 'pointerup' && Math.hypot(e.clientX - cup.x, e.clientY - cup.y) < 40; // a wobbly touch is a touch
+      cup = null;
+      if (only && phase === 'rinse') { rinse(); return; } // just touched: it flies there by itself
+      if (only) replay(glass.firstChild, 'm-hop');
+      cupTimer = setTimeout(cupHome, 700);
+      return;
+    }
     if (!fingers.delete(e.pointerId) || fingers.size) return;
     homeTimer = setTimeout(rest, 1500);
   };
@@ -646,24 +768,24 @@ function renderTeeth() {
   document.addEventListener('pointercancel', drop);
   leaveScreen = () => {
     clearTimeout(homeTimer);
+    clearTimeout(cupTimer);
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerup', drop);
     document.removeEventListener('pointercancel', drop);
   };
   glass.type = 'button';
-  tapWithAnyFinger(glass, () => { if (phase === 'rinse') rinse(); else replay(glass.firstChild, 'm-hop'); });
-  tapWithAnyFinger(pet, () => {
-    if (phase === 'listen') { glad(); return; }
-    if (phase !== 'rinse') return false;
-    if (asked) rinse(); else replay(glass.firstChild, 'm-hop'); // first the request is heard; whoever only taps would miss it
-  });
-  relayout = rest;
+  tapWithAnyFinger(pet, () => { if (phase === 'listen') glad(); else return false; });
+  relayout = () => { rest(); cup = null; cupHome(); };
   idleHint = () => {
-    if (phase === 'rinse') return glass;
+    if (phase === 'rinse') {
+      if (!cup) showTheWay();
+      return glass.firstChild;
+    }
     if (phase !== 'brush' || fingers.size) return null;
     hints++; // now and then the monster says once more what the brush is for
     if ((hints === 2 || hints === 4) && !voiceBusy() && !document.querySelector('.parent-overlay')) say('teeth_ask');
     return brush;
   };
+  warmVoices(friendVoices(Object.keys(TEETH_LINES)));
   newMonster(1500); // the game's own name is being spoken first
 }

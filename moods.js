@@ -211,6 +211,7 @@ function makeFace(pet, eyes, lips) {
   return (pet._mood = ++moodTurn);
 }
 
+const moodVoices = () => Object.keys(REACTIONS).map((id) => `assets/reactions/${state.lang}_${id}.wav`);
 function moodVoice(id) {
   playVoice(`assets/reactions/${state.lang}_${id}.wav`, REACTIONS[id].sound, state.lang);
 }

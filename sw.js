@@ -5,7 +5,7 @@
      use, so anything the child has opened once works offline afterwards.
    On every release set V to the same number as ?v= in index.html: it drops the
    old cache and precaches the new code, so even a first visit works offline. */
-const V = '24';
+const V = '25';
 const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',

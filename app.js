@@ -118,16 +118,20 @@ function refreshVoices() {
 refreshVoices();
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = refreshVoices;
 
+let said = null; // what the device voice is saying: { at, heard }
 function speak(text, lang) {
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
+  const mine = said = { at: Date.now(), heard: false };
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang === 'ru' ? 'ru-RU' : 'en-US';
   const v = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
   if (v) u.voice = v;
   u.rate = 0.85;
   u.pitch = 1.1;
+  u.onstart = () => { mine.heard = true; };
   u.onend = () => {
+    if (said === mine) said = null;
     hideBig();
   };
   speechSynthesis.speak(u);
@@ -140,7 +144,70 @@ function stopAllSound() {
   humming.forEach((v) => v.stop());
   humming.clear();
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  said = null;
   if (window.speechSynthesis) speechSynthesis.cancel();
+}
+
+/* A game's phrases are fetched while the child is still looking around, so the voice
+   answers a tap at once, also over a slow network. */
+const ready = new Map();  // address of a recording -> its copy in memory
+const shapes = new Map(); // address of a recording or of its copy -> how loud it is, 50 values a second
+let voiceQueue = [], fetching = false; // the next one first; a new screen empties it
+async function warmVoices(srcs) {
+  voiceQueue = [...srcs, ...voiceQueue];
+  if (fetching) return;
+  fetching = true;
+  while (voiceQueue.length) {
+    if (currentAudio && !currentAudio.paused && currentAudio.readyState < 3) { // the phrase of this moment is on its way: it has the network for itself
+      await new Promise((go) => setTimeout(go, 120));
+      continue;
+    }
+    const src = voiceQueue.shift(), from = ownVoice.get(src) || src;
+    if (ready.has(from)) continue;
+    try {
+      const r = await fetch(from);
+      if (!r.ok) continue;
+      const blob = await r.blob(), url = from.startsWith('blob:') ? from : URL.createObjectURL(blob);
+      const shape = voiceShape(await blob.arrayBuffer());
+      shapes.set(from, shape).set(url, shape);
+      ready.set(from, url);
+    } catch (e) { voiceQueue = []; /* opened as a file, or no network: it plays from its own address */ }
+  }
+  fetching = false;
+}
+function voiceShape(buf) { // a 16-bit wav -> 0…1 for every 20 ms; null for anything else
+  const d = new DataView(buf), tag = (o) => String.fromCharCode(...new Uint8Array(buf, o, 4));
+  if (buf.byteLength < 44 || tag(0) !== 'RIFF') return null;
+  let step = 0, block = 2;
+  for (let o = 12; o + 8 <= buf.byteLength; o += 8 + d.getUint32(o + 4, true) + (d.getUint32(o + 4, true) & 1)) {
+    if (tag(o) === 'fmt ') {
+      if (d.getUint16(o + 8, true) !== 1 || d.getUint16(o + 22, true) !== 16) return null;
+      block = d.getUint16(o + 20, true);
+      step = Math.round(d.getUint32(o + 12, true) / 50) * block;
+    } else if (tag(o) === 'data' && step) {
+      const end = Math.min(buf.byteLength, o + 8 + d.getUint32(o + 4, true)) - block, out = [];
+      for (let at = o + 8; at < end; at += step) {
+        let sum = 0, n = 0;
+        for (let i = at; i < Math.min(at + step, end); i += block) { sum += d.getInt16(i, true) ** 2; n++; }
+        out.push(Math.sqrt(sum / n));
+      }
+      const top = Math.max(...out) || 1;
+      return out.map((x) => x / top);
+    }
+  }
+  return null;
+}
+/* how wide a mouth is open for what is heard at this very moment, 0…1 */
+function voiceLoudness() {
+  const chatter = 0.35 + 0.6 * Math.abs(Math.sin(performance.now() / 95)); // for a voice whose shape is not known
+  if (currentAudio) {
+    const a = currentAudio, t = a.currentTime - 0.04; // the speaker is a little behind the clock
+    if (a.paused || a.ended || t <= 0) return 0;
+    const shape = shapes.get(a.getAttribute('src'));
+    if (shape) return shape[Math.floor(t * 50)] || 0;
+    return t > 0.12 && t < a.duration - 0.3 ? chatter : 0; // a recording begins and ends with a little silence
+  }
+  return said && speechSynthesis.speaking && (said.heard || Date.now() - said.at > 2500) ? chatter : 0;
 }
 
 /* Play the recorded file; if it is still the silent placeholder (or broken/not
@@ -149,15 +216,21 @@ function playVoice(src, ttsText, ttsLang) {
   stopAllSound();
   if (document.hidden) return;
   const own = ownVoice.get(src);
-  const a = getAudio(own || src);
+  const key = own || src, from = ready.get(key) || key;
+  const a = getAudio(from);
   const spare = () => { if (typeof ttsText === 'function') ttsText(); else speak(ttsText, ttsLang); };
   const failed = () => {
+    if (from !== key) { // only the copy in memory is gone (an iPhone after a long pause): the recording itself is still there
+      ready.delete(key);
+      playVoice(src, ttsText, ttsLang);
+      return;
+    }
     if (!own) { spare(); return; }
     ownVoice.delete(src); // the parent's recording is gone: back to the built-in voice
     playVoice(src, ttsText, ttsLang);
   };
 
-  if (broken.has(own || src) || a.error) {
+  if (broken.has(from) || a.error) {
     failed();
     return;
   }
@@ -966,6 +1039,7 @@ window.addEventListener('resize', () => {
 function render() {
   if (leaveScreen) leaveScreen();
   leaveScreen = relayout = idleHint = null;
+  voiceQueue = [];
   closeBig(); // the phone's back button must not leave the picture lying over the menu
   freezeInput(HOLDOVER_FREEZE); // children keep tapping where the old screen's things were
   $screen.innerHTML = '';
