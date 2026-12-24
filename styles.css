@@ -698,7 +698,7 @@ main {
 }
 @media (prefers-reduced-motion: reduce) {
   .waving, .boing, .m-shake, .m-brr, .choir-song.playing .micon, .gift-sky::before, .gift-box, .gift-bit > span,
-  .mood-lips g, .bit-wings { animation: none !important; }
+  .mood-lips g, .c-blush, .bit-wings { animation: none !important; }
 }
 
 /* the fingers of a painted hand sing */
@@ -883,7 +883,7 @@ main {
 }
 
 /* ---------- find it! ---------- */
-#screen[data-game="find"], #screen[data-game="fashion"] { overflow: hidden; }
+#screen[data-game="find"], #screen[data-game="fashion"], #screen[data-game="mirror"] { overflow: hidden; }
 .find { position: relative; gap: 10px; }
 .find-ask { position: relative; z-index: 1; flex: none; height: 23%; min-height: 104px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 6px; background: none; width: 100%; }
 .find-pet { height: 100%; aspect-ratio: 1; flex: 0 1 auto; min-width: 0; }
@@ -941,4 +941,43 @@ main {
 @media (orientation: landscape) and (max-width: 620px) { /* the smallest phones: long words */
   .find-say { font-size: 16px; padding: 10px; }
   .find-help { width: 44px; height: 44px; }
+}
+
+/* ---------- the magic mirror: the camera in a round hole, an animal around it ---------- */
+.mirror { gap: 10px; }
+.mirror-stage { flex: 1; min-height: 0; width: calc(100% + 16px); margin: 0 -8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; position: relative; z-index: 1; }
+.mask { flex: none; position: relative; }
+.mask-hole { position: absolute; left: 16.667%; top: 24.375%; width: 66.667%; height: 62.5%; padding: 0; border-radius: 50%; overflow: hidden; isolation: isolate; background: #dff1ff; touch-action: none; }
+.mask-hole.pop-anim { animation: none; } /* the picture in it must not come away from the frame */
+.mask-hole > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mask-live, .mask-photo { object-fit: cover; }
+.mask-live { transform: scale(-1.2, 1.2); } /* like a mirror, and a little nearer */
+.mask-own, .mask-camera, .mask[data-show="live"] .mask-photo { display: none; }
+.mask[data-show="own"] .mask-own { display: block; }
+.mask[data-show="button"] .mask-camera { display: grid; place-items: center; }
+.mask-camera svg { width: 62%; height: 62%; animation: camera-calls 1.8s ease-in-out infinite; }
+.mask.asking .mask-camera svg { animation-duration: 0.6s; }
+@keyframes camera-calls { 50% { transform: scale(1.12); } }
+.mask-front { position: absolute; inset: 0; pointer-events: none; }
+.mask-front svg, .mask-own svg { display: block; width: 100%; height: 100%; }
+.mask-field { position: absolute; left: 16.667%; top: 24.375%; width: 66.667%; height: 62.5%; margin: 0; padding: 0; border-radius: 50%; opacity: 0; cursor: pointer; }
+.mask-field::file-selector-button { width: 100%; height: 100%; }
+.mask-field, .mask-again { display: none; }
+.mask-again { position: absolute; right: 0; bottom: 0; width: 25%; aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(70, 90, 120, 0.18); padding: 3%; pointer-events: none; }
+.mask-again svg { display: block; width: 100%; height: 100%; }
+.mask[data-show="photo"] .mask-again, .mask[data-show="own"] .mask-again, .mask[data-show="photo"] .mask-field, .mask[data-show="own"] .mask-field, .mask.still .mask-field { display: block; }
+.mask[data-show="photo"] .mask-field, .mask[data-show="own"] .mask-field { left: auto; top: auto; right: 0; bottom: 0; width: 25%; height: auto; aspect-ratio: 1; } /* a tap on the face is a tickle again */
+.mirror-help { flex: none; margin: 0 8px; max-width: 420px; padding: 6px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.92); color: #5b5b70; font-size: 13px; line-height: 1.3; text-align: center; pointer-events: none; }
+.mirror-tray { flex: none; width: 100%; max-width: 640px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; }
+.mask-pick { flex: 1 1 0; min-width: 0; height: clamp(76px, 13vh, 124px); padding: 4px; border-radius: 20px; background: rgba(255, 255, 255, 0.82); box-shadow: 0 4px 0 rgba(70, 90, 120, 0.13); touch-action: none; }
+.mask-pick svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.mask-pick.worn { background: #fff; outline: 5px solid #ffd93d; outline-offset: -1px; }
+@media (orientation: landscape) {
+  .mirror { flex-direction: row; }
+  .mirror-stage { width: auto; margin: 0; height: 100%; }
+  .mirror-tray { width: 40%; height: 100%; margin: 0; }
+  .mask-pick { flex: 0 0 calc((100% - 16px) / 3); height: min(46%, 170px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mask-camera svg { animation: none; }
 }

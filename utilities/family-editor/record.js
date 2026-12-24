@@ -167,7 +167,7 @@ const GROUPS = [
   ['ui', 'Названия игр', 'это игра говорит в меню'],
   ['monsters', 'Фразы монстриков', 'говори весело: голос сам станет повыше, как у монстрика'],
   ['reactions', 'Реакции монстриков и зверят', 'голос сам станет повыше'],
-  ['friends', 'Монстрики и модница разговаривают', 'голос сам станет повыше'],
+  ['friends', 'Монстрики, модница и зеркальце', 'голос сам станет повыше'],
   ['find', 'Игра «Найди!»', 'голос сам станет повыше, как у монстрика'],
   ['pages', 'Картинки для раскраски'],
 ];
@@ -211,6 +211,9 @@ function picture(w) {
     box.innerHTML = pictureSVG(PAGES[key === 'newyear' ? 'santa' : key]);
   } else if (GIRL_LINES[key]) { // as she is when she says it
     box.innerHTML = key === 'girl_eyes' ? girlSVG(GIRL_LOOKS[0]) : fashionIcon();
+  } else if (MASK_LINES[key]) {
+    const who = key.slice(5);
+    box.innerHTML = MASKS[who] ? maskSVG(who, MASKS[who].face) : key === 'mask_start' ? cameraSVG() : mirrorIcon();
   } else if (TEETH_LINES[key]) {
     box.innerHTML = teethSVG(TEETH_CAST[0]);
   } else if (w.topic === 'friends') { // the one who says it
@@ -219,7 +222,7 @@ function picture(w) {
     if (line) makeFace(box, line.eyes, line.lips);
   } else if (w.topic === 'monsters' || !item) {
     const id = key.replace(/^world_/, 'w_');
-    const own = { chat: chatIcon, teeth: teethIcon, rides: rideIcon, find: findIcon, pages: pagesIcon, fashion: fashionIcon }[key];
+    const own = { chat: chatIcon, teeth: teethIcon, rides: rideIcon, find: findIcon, pages: pagesIcon, fashion: fashionIcon, mirror: mirrorIcon }[key];
     box.innerHTML = w.topic === 'ui' && own ? own() : w.topic === 'ui' && ICONS[id] ? iconSVG(id, 'ru') : monsterSVG(key === 'yum' ? YUM_MONSTER : CHOIR_MONSTER);
   } else {
     box.innerHTML = thingSVG(item);
@@ -466,7 +469,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('button, 
     return;
   }
   // as in the game, not by the alphabet
-  const order = [...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`), ...Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES }).map((id) => `friends/ru_${id}.wav`)];
+  const order = [...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`), ...Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES, ...MASK_LINES }).map((id) => `friends/ru_${id}.wav`)];
   list.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
   words = GROUPS.flatMap(([topic, title, hint = '']) => list.filter((w) => w.path.split('/')[0] === topic).map((w) => ({ ...w, topic, title, hint: [w.hint, hint].filter(Boolean).join(' · ') })));
   buildList();

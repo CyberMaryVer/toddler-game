@@ -36,6 +36,7 @@ const T = {
     find:      { ru: 'Найди!',    en: 'Find it!',  icon: () => findIcon(),             tint: '#aef0c3' },
     pages:     { ru: 'Картинки',  en: 'Pictures', icon: () => pagesIcon(), tint: '#ffe1a0' },
     fashion:   { ru: 'Модница',   en: 'Dress up',  icon: () => fashionIcon(),          tint: '#ffc4e1' },
+    mirror:    { ru: 'Зеркальце', en: 'Mirror',   icon: () => mirrorIcon(),           tint: '#bfe3ff' },
     puzzle:    { ru: 'Пазл',      en: 'Puzzle', tint: '#d4c3ff' },
     feeding:   { ru: 'Покорми!',  en: 'Feed me!', tint: '#ffd2a8' },
     maker:     { ru: 'Мой монстрик', en: 'My monster', icon: () => monsterSVG(myMonster()),   tint: '#d9ccff' },
@@ -54,7 +55,7 @@ const WORLDS = [
   { id: 'play',  ru: 'Играть',   en: 'Play', tint: '#ffb3cd',
     games: ['peekaboo', 'bubbles', 'feeding', 'rides', 'find', 'puzzle'] },
   { id: 'art',   ru: 'Рисовать', en: 'Draw', tint: '#bdf0a0',
-    games: ['coloring', 'pages', 'drawing', 'fashion'] },
+    games: ['coloring', 'pages', 'drawing', 'fashion', 'mirror'] },
   { id: 'words', ru: 'Слова',    en: 'Words', tint: '#ffd394',
     games: ['animals', 'family', 'fruits', 'food', 'toys', 'transport'] },
   { id: 'learn', ru: 'Учиться',  en: 'Learn', tint: '#a6d8ff',
@@ -994,6 +995,7 @@ const RENDERERS = {
   find: renderFind,
   pages: renderPages,
   fashion: renderFashion,
+  mirror: renderMirror,
   puzzle: renderPuzzle,
   feeding: renderFeeding,
   maker: renderMaker,
@@ -1172,7 +1174,7 @@ function allAssetUrls() {
     CANDY_COLORS.forEach((c) => urls.push(`assets/monsters/${l}_want_${c}.wav`));
     Object.keys(LINES).forEach((line) => urls.push(`assets/monsters/${l}_${line}.wav`));
     Object.keys(REACTIONS).forEach((id) => urls.push(`assets/reactions/${l}_${id}.wav`));
-    Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES }).forEach((id) => urls.push(`assets/friends/${l}_${id}.wav`));
+    Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES, ...MASK_LINES }).forEach((id) => urls.push(`assets/friends/${l}_${id}.wav`));
     Object.values(FIND).forEach((group) => Object.keys(group).forEach((key) => urls.push(`assets/find/${l}_${key}.wav`)));
     PAGE_WORDS.forEach((id) => urls.push(`assets/pages/${l}_${id}.wav`));
   });

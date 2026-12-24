@@ -1,6 +1,6 @@
 /* Colouring pages to choose from: the same shape as PICS in critters.js, but the canvas is 200x210.
    regions = closed paths in painting order, lines = black lines on top, still = scenery that does not hop (never a part that has lines on it).
-   Loaded after icons.js and critters.js: uses INK, PEN, eyeS, smileS and ring. */
+   Loaded after icons.js and critters.js: uses INK, PEN, eyeS, paperEye, smileS, paperSmile and ring. */
 const PAGES = (() => {
   const rnd = (n) => +n.toFixed(1);
   const box = (x, y, w, h, r) => `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
@@ -14,7 +14,7 @@ const PAGES = (() => {
   const heart = (x, y, k) => `M${x} ${rnd(y + 17 * k)} C${rnd(x - 30 * k)} ${rnd(y - 2 * k)} ${rnd(x - 20 * k)} ${rnd(y - 25 * k)} ${x} ${rnd(y - 11 * k)} C${rnd(x + 20 * k)} ${rnd(y - 25 * k)} ${rnd(x + 30 * k)} ${rnd(y - 2 * k)} ${x} ${rnd(y + 17 * k)} Z`;
   const eyes = (x, y, dx, r) => eyeS(x - dx, y, r) + eyeS(x + dx, y, r);
   const rosy = (x, y, dx, r) => PEN.cheeks(x, y, dx, r, PEN.GREEN); // the opaque pink stays pink on every paint
-  const nose = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="M-9 -4 Q0 -9 9 -4 Q7 5 0 6 Q-7 5 -9 -4 Z" fill="${INK}"/>`;
+  const nose = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="M-9 -4 Q0 -9 9 -4 Q7 5 0 6 Q-7 5 -9 -4 Z" fill="${INK}" stroke="#fff" stroke-width="4" paint-order="stroke"/>`;
 
   /* front paw of the cat: x is the middle, y the top */
   const paw = (x, y, w) => `M${x - w / 2} ${y + 12} Q${x - w / 2} ${y} ${x} ${y} Q${x + w / 2} ${y} ${x + w / 2} ${y + 12} V197 Q${x + w / 2} 205 ${x + w / 2 - 8} 205 H${x - w / 2 + 8} Q${x - w / 2} 205 ${x - w / 2} 197 Z`;
@@ -109,7 +109,7 @@ const PAGES = (() => {
         paw3: 'M112 205 C95 205 99 179 120 179 C145 179 150 205 136 205 Z',
         ear1: 'M40 62 L29 15 Q26.3 3.5 37 10 L80 36 Z', ear2: 'M128 62 L139 15 Q141.7 3.5 131 10 L88 36 Z',
         head: 'M30 72 C30 44 54 30 84 30 C114 30 138 44 138 72 C138 100 114 114 84 114 C54 114 30 100 30 72 Z',
-      }, lines: 'M44 84 L12 77 M44 93 L14 98 M124 84 L156 77 M124 93 L154 98 M169 30 V50 M168 28 Q167 15 160 11 M170 28 Q171 15 178 11 M54.5 205 v-8 M63.5 205 v-8 M82.5 205 v-8 M91.5 205 v-8 M117 205 v-8 M127 205 v-8', face: () => rosy(84, 98, 30, 7) + eyes(84, 69, 23, 13) + nose(84, 86) + smileS(84, 94, 9) },
+      }, lines: 'M44 84 L12 77 M44 93 L14 98 M124 84 L156 77 M124 93 L154 98 M169 30 V50 M168 28 Q167 15 160 11 M170 28 Q171 15 178 11 M54.5 205 v-8 M63.5 205 v-8 M82.5 205 v-8 M91.5 205 v-8 M117 205 v-8 M127 205 v-8', face: () => rosy(84, 98, 30, 7) + paperEye(58, 70, 13) + paperEye(110, 70, 13) + nose(84, 86) + paperSmile(84, 94, 9) },
 
     dog: { still: ['ground', 'sun', 'bone'],
       regions: {
@@ -125,7 +125,7 @@ const PAGES = (() => {
         muzzle: oval(74, 79, 24, 17),
         ear1: 'M50 18 C32 6 10 20 6 44 C3 64 6 88 18 92 C30 95 35 78 36 62 C37 46 41 31 50 18 Z', ear2: 'M98 18 C116 6 138 20 142 44 C145 64 142 88 130 92 C118 95 113 78 112 62 C111 46 107 31 98 18 Z',
         bone: bone(100, 192, 25),
-      }, lines: 'M88.5 175 v-7 M97.5 175 v-7 M161.5 175 v-7 M170.5 175 v-7', face: () => rosy(74, 78, 31, 5) + eyes(74, 46.5, 17.5, 12) + nose(74, 71) + smileS(74, 81, 9) },
+      }, lines: 'M88.5 175 v-7 M97.5 175 v-7 M161.5 175 v-7 M170.5 175 v-7', face: () => rosy(74, 78, 31, 5) + paperEye(54.5, 48, 12) + paperEye(93.5, 48, 12) + nose(74, 71) + paperSmile(74, 81, 9) },
 
     bear: { still: ['ground'],
       regions: {
@@ -138,7 +138,7 @@ const PAGES = (() => {
         head: 'M40 64 C40 32 64 14 100 14 C136 14 160 32 160 64 C160 96 136 114 100 114 C64 114 40 96 40 64 Z',
         muzzle: oval(100, 86, 28, 20),
         bow: 'M91 114 L70 103 Q64 101 64 107 V135 Q64 141 70 139 L91 128 Q100 135 109 128 L130 139 Q136 141 136 135 V107 Q136 101 130 103 L109 114 Q100 107 91 114 Z',
-      }, lines: 'M41 32 Q41 19 54 19 M159 32 Q159 19 146 19 M91 114 Q87 121 91 128 M109 114 Q113 121 109 128 ' + sole(56, 186) + sole(144, 186), face: () => rosy(100, 82, 43, 7) + eyes(100, 53, 22, 13) + nose(100, 78, 1.2) + smileS(100, 90, 10) },
+      }, lines: 'M41 32 Q41 19 54 19 M159 32 Q159 19 146 19 M91 114 Q87 121 91 128 M109 114 Q113 121 109 128 ' + sole(56, 186) + sole(144, 186), face: () => rosy(100, 82, 43, 7) + paperEye(73, 57, 13) + paperEye(127, 57, 13) + nose(100, 78, 1.2) + paperSmile(100, 90, 10) },
 
     blocks: { still: ['ground'], cubes: [['a', 'aSide', 'aHeart'], ['b', 'bSide', 'bRing'], ['c', 'cSide'], ['d', 'dSide', 'dStar']],
       cubeLines: ['', edge(99, 147), edge(61, 88), edge(46, 29)], faceCube: 2, // the same lines cube by cube; the face is on cube c

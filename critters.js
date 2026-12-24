@@ -3,76 +3,101 @@
    Loaded after monsters.js and before app.js; app.js helpers are only used at run time. */
 'use strict';
 
-/* ---------- animals ---------- */
-const whiskers = `<path d="M40 138 L6 130 M40 148 L6 152 M160 138 L194 130 M160 148 L194 152" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
-const muzzle = (fill, rx = 44, ry = 34) => `<ellipse cx="100" cy="150" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
-const nose = (fill) => `<path d="M86 122 Q100 114 114 122 Q112 136 100 138 Q88 136 86 122 Z" fill="${fill}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
-const catMouth = `<path d="M100 138 V146 M78 148 Q89 162 100 146 Q111 162 122 148" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-const wideMouth = (y) => `<path d="M66 ${y} Q100 ${y + 30} 134 ${y}" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`;
-const openMouth = (y = 160) => `<ellipse cx="100" cy="${y}" rx="26" ry="24" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="100" cy="${y + 13}" rx="15" ry="8" fill="#ff7d9c"/>`;
+/* ---------- animals: plush toys, thin outlines in a darker tone of their own colour ---------- */
+const PLUM = '#5b4254', // lines of a face: softer than INK
+  plushLine = (d, c = PLUM, w = 3.5) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`,
+  mirrored = (art) => `${art}<g transform="matrix(-1 0 0 1 200 0)">${art}</g>`; // the same on the other side
+/* a bead with two sparks; dx, dy = where it looks, k = how big: moods.js uses it too */
+const beadEye = (x, y, r, dx = 0, dy = 0, k = 1) => {
+  const f = (v) => +v.toFixed(1), s = r * k, cx = x + dx * r, cy = y + dy * r;
+  return `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(s * 0.88)}" ry="${f(s)}" fill="#3a2c40"/><circle cx="${f(cx + s * (dx * 0.25 - 0.24))}" cy="${f(cy + s * (dy * 0.25 - 0.38))}" r="${f(s * 0.34)}" fill="#fff"/><circle cx="${f(cx + s * 0.28)}" cy="${f(cy + s * 0.42)}" r="${f(s * 0.17)}" fill="#fff"/>`;
+};
+/* a short round brow, lower on the outside: a mild look; a frog has no room for it */
+const brow = (x, y, r, c, up = 0) => { const o = x < 100 ? -1 : 1; return y < 70 ? '' : plushLine(`M${x - o * 7} ${y - r - 5.5 - up} Q${x + o} ${y - r - 9.5 - up} ${x + o * 8} ${y - r - 4 - up}`, c, 3); };
+const mildEye = (x, y, r) => `<g class="m-eye" style="--reach:3px"><g class="m-pupil">${beadEye(x, y, r)}</g></g>`; // blinks and looks at the finger
+const mildEyes = (x, y, dx, r) => mildEye(x - dx, y, r) + mildEye(x + dx, y, r); // every other animal: icons, toys
+const beadEyes = (list, c) => list.map(([x, y, r]) => mildEye(x, y, r) + brow(x, y, r, c)).join('');
+const catMouth = (y) => plushLine(`M100 ${y - 6} V${y} M86 ${y} Q93 ${y + 10} 100 ${y} Q107 ${y + 10} 114 ${y}`);
+const smallTooth = '<path d="M95 128 h10 v6 q0 3 -3 3 h-4 q-3 0 -3 -3 z" fill="#fff" stroke="#9a85a8" stroke-width="2" stroke-linejoin="round"/>';
+const softSmile = (y, w = 14, x = 100) => plushLine(`M${x - w} ${y} Q${x} ${y + w * 0.95} ${x + w} ${y}`);
+const softOpen = (y, w = 13, x = 100) => `<path d="M${x - w} ${y} Q${x} ${y - 5} ${x + w} ${y} Q${x + w} ${y + w * 1.55} ${x} ${y + w * 1.55} Q${x - w} ${y + w * 1.55} ${x - w} ${y} Z" fill="#b34a66" stroke="${PLUM}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="${x}" cy="${y + w * 1.12}" rx="${w * 0.6}" ry="${w * 0.32}" fill="#ff9fb4"/>`;
+const button = (y, c = '#ff9fb4', w = 8) => `<path d="M${100 - w} ${y} Q100 ${y - w * 0.75} ${100 + w} ${y} Q${100 + w * 0.8} ${y + w} 100 ${y + w * 1.1} Q${100 - w * 0.8} ${y + w} ${100 - w} ${y} Z" fill="${c}"/>`;
+const whiskers = (c) => mirrored(plushLine('M30 115 L10 111 M30 123 L11 126', c, 2.6));
+const PLUSH_BODY = 'M100 40 C146 40 173 66 175 100 C176 114 172 124 175 138 C180 152 181 164 178 175 C172 197 142 204 100 204 C58 204 28 197 22 175 C19 164 20 152 25 138 C28 124 24 114 25 100 C27 66 54 40 100 40 Z';
+/* soles, the toy sits: a paw with pads, a hoof, or a plain foot */
+const SOLES = {
+  paw: (c) => `<ellipse cx="60" cy="199" rx="11" ry="8" fill="${c}"/><circle cx="47" cy="190" r="4" fill="${c}"/><circle cx="60" cy="185.5" r="4" fill="${c}"/><circle cx="73" cy="190" r="4" fill="${c}"/>`,
+  hoof: (c) => `<path d="M38.4 198 Q60 187 81.6 198 A22 16 0 0 1 38.4 198 Z" fill="${c}"/>`,
+  plain: (c) => `<ellipse cx="60" cy="197" rx="13" ry="10" fill="${c}"/>`,
+};
 
-/* back = behind the body, face = over the body and under the eyes, front = over the eyes;
-   lips = where the mouth is, if not in the usual place (x y scale) */
+/* back = behind the body, face = on the body under the eyes, front = over the eyes, over = on top of the outline; light = the belly, pad = the soles;
+   lips = where the mouth is (x y scale) */
 const CRITTERS = {
-  cow: { color: '#ffffff', dark: '#8d8399', belly: 0,
-    back: `<path d="M62 54 Q38 44 42 14 Q60 18 84 44 Z M138 54 Q162 44 158 14 Q140 18 116 44 Z" fill="#ffe3a3" stroke="#8d8399" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M44 74 Q8 46 -2 70 Q2 98 38 96 Z M156 74 Q192 46 202 70 Q198 98 162 96 Z" fill="#ffb3c7" stroke="#8d8399" stroke-width="5" stroke-linejoin="round"/>`,
-    face: `<path d="M104 46 C140 44 168 74 171 108 C160 126 128 124 112 108 C98 92 94 62 104 46 Z" fill="#5a4a55"/><path d="M30 146 Q52 140 56 160 Q58 182 44 176 Q32 164 30 146 Z" fill="#5a4a55"/>`,
-    front: `${muzzle('#ffb3c7', 50, 35)}<ellipse cx="80" cy="134" rx="6" ry="8" fill="#b3506e"/><ellipse cx="120" cy="134" rx="6" ry="8" fill="#b3506e"/>`,
-    mouth: wideMouth(154), open: openMouth(162) },
-  horse: { color: '#c07a43', dark: '#7a4722',
-    back: `<path d="M54 62 Q44 26 62 0 Q82 20 84 50 Z M146 62 Q156 26 138 0 Q118 20 116 50 Z" fill="#c07a43" stroke="#7a4722" stroke-width="5" stroke-linejoin="round"/>`,
-    face: `<path d="M76 46 Q70 14 100 8 Q134 12 126 46 Q128 74 108 86 Q112 66 98 72 Q100 60 86 64 Q90 54 76 46 Z" fill="#5c3218"/>`,
-    front: `${muzzle('#f0cfa6', 50, 36)}<ellipse cx="80" cy="134" rx="6" ry="8" fill="#7a4722"/><ellipse cx="120" cy="134" rx="6" ry="8" fill="#7a4722"/>`,
-    mouth: wideMouth(154), open: openMouth(162) },
-  cat: { color: '#ffa94d', dark: '#b8671b',
-    back: `<path d="M40 86 L34 14 L92 46 Z M160 86 L166 14 L108 46 Z" fill="#ffa94d" stroke="#b8671b" stroke-width="6" stroke-linejoin="round"/><path d="M52 62 L48 34 L74 48 Z M148 62 L152 34 L126 48 Z" fill="#ffc2dc"/>`,
-    face: `<path d="M100 46 V68 M80 48 L84 64 M120 48 L116 64" stroke="#b8671b" stroke-width="7" stroke-linecap="round" fill="none"/>`,
-    front: `${muzzle('#fff3e0')}${whiskers}${nose('#ff7d9c')}`, mouth: catMouth, open: openMouth() },
-  dog: { color: '#d59a5f', dark: '#8a5429',
+  cow: { color: '#fffaf4', dark: '#8d8399', light: '#ffeef0', pad: '#a58f9b', sole: 'hoof', brow: '#7b6773',
+    back: mirrored(`<path d="M62 58 Q46 48 49 30 Q52 23 59 27 Q70 34 84 45 Z" fill="#ffe6b5" stroke="#cfae78" stroke-width="5" stroke-linejoin="round"/>`)
+      + `<path d="M42 76 Q12 50 -1 72 Q0 98 36 98 Z" fill="#fffaf4" stroke="#8d8399" stroke-width="5" stroke-linejoin="round"/><path d="M35 82 Q16 66 8 76 Q10 91 34 92 Z" fill="#ffc6d2"/>
+      <path d="M158 76 Q188 50 201 72 Q200 98 164 98 Z" fill="#927d8a" stroke="#7b6773" stroke-width="5" stroke-linejoin="round"/>`,
+    face: `<path d="M110 40 C146 40 172 60 175 96 C171 80 163 70 152 65 C136 62 114 60 110 40 Z M23 170 C21 156 24 146 27 138 C44 138 50 152 45 163 C41 172 30 175 23 170 Z" fill="#927d8a"/>`,
+    front: `<ellipse cx="100" cy="127" rx="38" ry="22" fill="#ffc6d2"/><ellipse cx="86" cy="119" rx="3.5" ry="4.5" fill="#d98a9f"/><ellipse cx="114" cy="119" rx="3.5" ry="4.5" fill="#d98a9f"/>`,
+    mouth: softSmile(130), open: softOpen(129), lips: '100 134 .52' },
+  horse: { color: '#e0ab77', dark: '#a87146', light: '#e8bb8c', pad: '#94623f', sole: 'hoof',
+    back: mirrored(`<path d="M48 66 Q40 30 58 4 Q80 22 84 52 Z" fill="#e0ab77" stroke="#a87146" stroke-width="5" stroke-linejoin="round"/><path d="M57 54 Q51 34 60 19 Q71 32 73 48 Z" fill="#f8cdb0"/>`)
+      + `<path d="M120 34 C146 26 164 44 168 58 C184 68 188 86 184 100 C194 114 190 132 180 142 L160 140 L130 50 Z" fill="#94623f"/>`,
+    face: `<path d="M100 60 Q112 60 114 80 L118 116 H82 L86 80 Q88 60 100 60 Z" fill="#f8e2c4"/>`,
+    front: `<path d="M130 44 C126 28 114 20 104 21 C102 15 96 11 89 11 C91 15 91 19 89 22 C78 25 71 34 72 46 C70 56 63 62 54 63 C65 73 80 71 88 62 C90 72 87 79 82 84 C97 82 106 73 106 61 C111 66 112 71 111 77 C123 71 132 59 130 44 Z" fill="#94623f"/>
+      <path d="M100 104 C124 104 142 116 142 133 C142 150 124 159 100 159 C76 159 58 150 58 133 C58 116 76 104 100 104 Z" fill="#f8e2c4"/><ellipse cx="80" cy="122" rx="4.5" ry="6" fill="#b98560"/><ellipse cx="120" cy="122" rx="4.5" ry="6" fill="#b98560"/>`,
+    mouth: softSmile(137, 17), open: softOpen(134, 14), lips: '100 139 .58' },
+  cat: { color: '#ffc27e', dark: '#c4752a', brow: '#d18f49', light: '#fff3e2', pad: '#ff9fb4', sole: 'paw',
+    back: `<path d="M160 182 C196 186 206 160 194 138" fill="none" stroke="#c4752a" stroke-width="24" stroke-linecap="round"/><path d="M160 182 C196 186 206 160 194 138" fill="none" stroke="#ffc27e" stroke-width="14" stroke-linecap="round"/>`
+      + mirrored(`<path d="M29 96 Q24 46 33 24 Q37 16 45 21 Q68 32 84 48 Z" fill="#ffc27e" stroke="#c4752a" stroke-width="5" stroke-linejoin="round"/><path d="M41 64 Q38 46 43 35 Q56 41 65 51 Z" fill="#ffc9d3"/>`),
+    face: plushLine('M100 47 V64 M84 49 L87 60 M116 49 L113 60 M31 150 H44 M29 162 H42 M169 150 H156 M171 162 H158', '#e39c4f', 5.5),
+    front: `<ellipse cx="100" cy="122" rx="26" ry="17" fill="#fff3e2"/>${whiskers('#c4752a')}${button(112)}`, mouth: catMouth(125), open: softOpen(125, 11), lips: '100 129 .46' },
+  dog: { color: '#ecc391', dark: '#b07d4c', light: '#fff5e6', pad: '#c08a5c', sole: 'paw',
     back: '',
-    face: `<circle cx="128" cy="94" r="31" fill="#a8693a"/>`,
-    front: `<path d="M58 52 Q14 44 6 92 Q4 132 30 130 Q48 124 46 92 Q48 70 62 58 Z M142 52 Q186 44 194 92 Q196 132 170 130 Q152 124 154 92 Q152 70 138 58 Z" fill="#8a5429" stroke="#5c3518" stroke-width="5" stroke-linejoin="round"/>
-      ${muzzle('#fff3e0')}${nose('#3b2c3a')}`,
-    mouth: `<path d="M90 152 h20 v14 q-10 14 -20 0 z" fill="#ff7d9c" stroke="${INK}" stroke-width="4"/>${catMouth}`, open: openMouth() },
-  frog: { color: '#7ccf4c', dark: '#3f8a2a', lips: '100 136 1.15', eyes: [[58, 44, 22], [142, 44, 22]],
-    back: `<g fill="#7ccf4c" stroke="#3f8a2a" stroke-width="6"><circle cx="58" cy="46" r="34"/><circle cx="142" cy="46" r="34"/></g>`,
-    face: `<ellipse cx="100" cy="160" rx="52" ry="32" fill="#d9f5b8"/><circle cx="90" cy="98" r="3.5" fill="#3f8a2a"/><circle cx="110" cy="98" r="3.5" fill="#3f8a2a"/>`,
-    front: '', mouth: `<path d="M44 116 Q100 164 156 116" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`, open: `<ellipse cx="100" cy="138" rx="38" ry="27" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="100" cy="153" rx="22" ry="9" fill="#ff7d9c"/>` },
-  monkey: { color: '#a5714a', dark: '#6b4428', eyes: [[76, 100, 17], [124, 100, 17]],
-    back: `<g stroke="#6b4428" stroke-width="6"><circle cx="22" cy="98" r="25" fill="#a5714a"/><circle cx="178" cy="98" r="25" fill="#a5714a"/></g><circle cx="20" cy="98" r="12" fill="#ffd9b0"/><circle cx="180" cy="98" r="12" fill="#ffd9b0"/><path d="M84 46 Q82 20 100 12 Q98 26 112 22 Q108 34 116 46 Z" fill="#6b4428"/>`,
-    face: `<path d="M100 82 C78 62 44 74 44 106 C44 124 52 130 50 146 C50 176 76 188 100 188 C124 188 150 176 150 146 C148 130 156 124 156 106 C156 74 122 62 100 82 Z" fill="#ffd9b0"/>`,
-    front: `<circle cx="93" cy="130" r="3.5" fill="#6b4428"/><circle cx="107" cy="130" r="3.5" fill="#6b4428"/>`, mouth: wideMouth(146), open: openMouth(160) },
-  elephant: { color: '#8fb8e6', dark: '#4f79ad', lips: '74 162 .72', eyes: [[66, 90, 17], [134, 90, 17]],
-    back: `<path d="M46 62 C4 30 -14 74 -2 112 C6 140 32 142 44 122 Z M154 62 C196 30 214 74 202 112 C194 140 168 142 156 122 Z" fill="#8fb8e6" stroke="#4f79ad" stroke-width="6" stroke-linejoin="round"/><path d="M36 74 C12 60 4 84 12 106 C18 122 30 122 38 112 Z M164 74 C188 60 196 84 188 106 C182 122 170 122 162 112 Z" fill="#ffc2dc"/>`,
+    face: `<ellipse cx="136" cy="95" rx="23" ry="26" fill="#dbaa75"/>`,
+    front: mirrored(`<path d="M58 49 C30 38 6 62 4 98 C2 128 14 138 25 134 C38 128 35 100 41 84 C46 70 60 64 58 49 Z" fill="#c08a5c" stroke="#96653d" stroke-width="5" stroke-linejoin="round"/>`)
+      + `<ellipse cx="100" cy="122" rx="29" ry="19" fill="#fff5e6"/>${button(109, '#6b4a4c', 10)}<ellipse cx="97" cy="109.5" rx="3.2" ry="1.8" fill="#fff" opacity=".6"/>`,
+    mouth: `<path d="M94 129 h12 v7 q-6 9 -12 0 z" fill="#ff9fb4"/>${catMouth(127)}`, open: softOpen(126, 11), lips: '100 130 .46' },
+  frog: { color: '#a6dc7c', dark: '#64a549', light: '#f1fad0', pad: '#d3f0a8', sole: 'plain', eyes: [[56, 57, 19], [144, 57, 19]],
+    back: `<g fill="#a6dc7c" stroke="#64a549" stroke-width="5"><circle cx="54" cy="57" r="30"/><circle cx="146" cy="57" r="30"/></g>`,
+    over: `<g fill="#a6dc7c"><circle cx="54" cy="57" r="28.5"/><circle cx="146" cy="57" r="28.5"/></g><circle cx="94" cy="92" r="2.5" fill="#64a549"/><circle cx="106" cy="92" r="2.5" fill="#64a549"/>`,
+    cheeks: [46, 104], blush: '#ff9db4', face: '', front: '', mouth: softSmile(107, 27), open: softOpen(107, 18), lips: '100 114 .66' },
+  monkey: { color: '#c1926d', dark: '#8f6446', light: '#ffe6ca', pad: '#ffd9b8', sole: 'paw', eyes: [[70, 96, 15.5], [130, 96, 15.5]],
+    back: mirrored(`<circle cx="20" cy="96" r="22" fill="#c1926d" stroke="#8f6446" stroke-width="5"/><circle cx="20" cy="96" r="12" fill="#ffd9c0"/>`) + `<path d="M86 46 Q80 26 96 16 Q94 26 104 22 Q102 30 112 30 Q108 38 114 46 Z" fill="#8f6446"/>`,
+    face: `<path d="M100 74 C82 54 42 64 42 100 C42 132 68 144 100 144 C132 144 158 132 158 100 C158 64 118 54 100 74 Z" fill="#ffe6ca"/><circle cx="95" cy="108" r="2.5" fill="#b98560"/><circle cx="105" cy="108" r="2.5" fill="#b98560"/>`,
+    cheeks: [61, 122], front: '', mouth: softSmile(119, 14), open: softOpen(118), lips: '100 124 .52' },
+  elephant: { color: '#b3cff0', dark: '#5b86ba', brow: '#769dcd', light: '#e2eefb', pad: '#e2eefb', sole: 'plain', blush: '#ffb8cc', eyes: [[62, 94, 16], [138, 94, 16]],
+    back: mirrored(`<path d="M46 62 C12 26 -6 58 -2 98 C1 128 22 138 38 122 Z" fill="#b3cff0" stroke="#5b86ba" stroke-width="5" stroke-linejoin="round"/><path d="M34 74 C14 52 4 72 7 96 C10 114 22 120 32 112 Z" fill="#ffcfdb"/>`),
     face: '',
-    front: `<path d="M106 112 C104 140 116 156 136 154 C152 152 157 140 153 128" fill="none" stroke="#4f79ad" stroke-width="33" stroke-linecap="round"/><path d="M106 112 C104 140 116 156 136 154 C152 152 157 140 153 128" fill="none" stroke="#a5c8ee" stroke-width="22" stroke-linecap="round"/><path d="M97 124 q9 4 17 -1 M101 139 q10 0 15 -8" fill="none" stroke="#4f79ad" stroke-width="4" stroke-linecap="round"/>`,
-    mouth: `<path d="M56 146 Q68 174 98 172" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`, open: `<ellipse cx="78" cy="160" rx="24" ry="22" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="78" cy="172" rx="14" ry="7" fill="#ff7d9c"/>` },
-  mouse: { color: '#c3bfd6', dark: '#7c7796',
-    back: `<g stroke="#7c7796" stroke-width="6"><circle cx="38" cy="42" r="36" fill="#c3bfd6"/><circle cx="162" cy="42" r="36" fill="#c3bfd6"/></g><circle cx="38" cy="42" r="20" fill="#ffc2dc"/><circle cx="162" cy="42" r="20" fill="#ffc2dc"/>`,
-    face: '', front: `${muzzle('#efedf7', 38, 30)}${whiskers}<circle cx="100" cy="128" r="10" fill="#ff7d9c" stroke="${INK}" stroke-width="4"/>`,
-    mouth: `<path d="M91 152 h18 v14 h-18 z M100 152 v14" fill="#fff" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>${catMouth}`, open: openMouth() },
-  rabbit: { color: '#f6f0fa', dark: '#9d8fb3',
-    back: `<path d="M62 60 C34 40 34 -22 56 -22 C80 -22 90 20 88 52 Z M138 60 C166 40 166 -22 144 -22 C120 -22 110 20 112 52 Z" fill="#f6f0fa" stroke="#9d8fb3" stroke-width="6" stroke-linejoin="round"/><path d="M62 40 C50 20 50 -8 58 -8 C70 -6 76 20 76 42 Z M138 40 C150 20 150 -8 142 -8 C130 -6 124 20 124 42 Z" fill="#ffc2dc"/>`,
-    face: '', front: `${muzzle('#ffffff')}${whiskers}<path d="M90 124 Q100 118 110 124 Q108 134 100 136 Q92 134 90 124 Z" fill="#ff7d9c" stroke="${INK}" stroke-width="4"/>`,
-    mouth: `<path d="M90 152 h20 v15 h-20 z M100 152 v15" fill="#fff" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>${catMouth}`, open: openMouth() },
-  bee: { color: '#ffd23e', dark: '#a87a00', lips: '100 131 .8',
-    back: `<g fill="#d8f1ff" stroke="#7fb4d6" stroke-width="5"><ellipse cx="28" cy="70" rx="40" ry="26" transform="rotate(28 28 70)"/><ellipse cx="172" cy="70" rx="40" ry="26" transform="rotate(-28 172 70)"/></g><path d="M80 50 Q76 20 58 8 M120 50 Q124 20 142 8" fill="none" stroke="#5a4326" stroke-width="7" stroke-linecap="round"/><circle cx="56" cy="4" r="11" fill="#5a4326"/><circle cx="144" cy="4" r="11" fill="#5a4326"/>`,
-    face: `<path d="M27 146 Q100 176 173 146 Q168 166 156 178 Q100 200 44 178 Q32 166 27 146 Z" fill="#5a4326"/>`,
-    front: '', mouth: wideMouth(118), open: `<ellipse cx="100" cy="134" rx="24" ry="20" fill="#7a1f3d" stroke="${INK}" stroke-width="5"/><ellipse cx="100" cy="144" rx="13" ry="7" fill="#ff7d9c"/>` },
+    front: `<path d="M99 106 C97 128 103 142 117 142 C130 142 135 134 134 125" fill="none" stroke="#5b86ba" stroke-width="26" stroke-linecap="round"/><path d="M99 106 C97 128 103 142 117 142 C130 142 135 134 134 125" fill="none" stroke="#cfe2f8" stroke-width="16.5" stroke-linecap="round"/>${plushLine('M93 112 q6 3 11.5 0 M93.5 121 q6 2.5 11 -.5', '#9dbde2', 2.6)}`,
+    mouth: softSmile(130, 12, 72), open: softOpen(129, 11, 72), lips: '71 134 .47' },
+  mouse: { color: '#d5d0e6', dark: '#8a84a5', brow: '#9d96ba', light: '#f6f3fc', pad: '#ffb9c8', sole: 'paw',
+    back: `<path d="M150 203 C180 214 204 208 199 191" fill="none" stroke="#e8a3b6" stroke-width="6" stroke-linecap="round"/>` + mirrored(`<circle cx="37" cy="46" r="34" fill="#d5d0e6" stroke="#8a84a5" stroke-width="5"/><circle cx="38" cy="47" r="21" fill="#ffcfdb"/>`),
+    face: '', front: `<ellipse cx="100" cy="122" rx="24" ry="16" fill="#f6f3fc"/>${whiskers('#8a84a5')}<circle cx="100" cy="112" r="7" fill="#ff9fb4"/>`,
+    mouth: `${catMouth(125)}${smallTooth}`, open: softOpen(125, 11), lips: '100 129 .46' },
+  rabbit: { color: '#fdf7fb', dark: '#9a8ab3', brow: '#b19dc2', light: '#ffeaf1', pad: '#ffb9c8', sole: 'paw',
+    back: mirrored(`<path d="M60 62 C38 34 36 -20 58 -21 C82 -20 90 24 88 52 Z" fill="#fdf7fb" stroke="#9a8ab3" stroke-width="5" stroke-linejoin="round"/><path d="M65 42 C52 20 50 -6 60 -8 C72 -6 77 20 77 44 Z" fill="#ffcfdb"/>`),
+    face: '', front: `<ellipse cx="100" cy="122" rx="25" ry="16" fill="#fff"/>${button(110, '#ff9fb4', 7)}`,
+    mouth: `${catMouth(125)}${smallTooth}`, open: softOpen(125, 11), lips: '100 129 .46' },
+  bee: { color: '#ffe07a', dark: '#b98a12', brow: '#cfa03a', light: '#ffe07a', pad: '#8f6f50', sole: 'plain',
+    back: mirrored(`<ellipse cx="25" cy="86" rx="33" ry="22" transform="rotate(38 25 86)" fill="#e6f6ff" stroke="#a3cde6" stroke-width="5"/>` + plushLine('M80 48 Q76 24 60 14', '#8f6f50', 5) + `<circle cx="58" cy="11" r="9" fill="#8f6f50"/>`),
+    face: `<path d="M27 137 Q100 154 173 137 Q177 146 178 154 Q100 172 22 154 Q23 146 27 137 Z M21 168 Q100 186 179 168 Q180 176 176 182 Q100 200 24 182 Q20 176 21 168 Z" fill="#8f6f50"/>`,
+    front: '', mouth: softSmile(117, 15), open: softOpen(116), lips: '100 122 .54' },
 };
 
 function critterSVG(key) {
-  const c = CRITTERS[key];
-  const eyes = c.eyes || [[70, 94, 19], [130, 94, 19]];
-  return `<svg class="monster critter" viewBox="-6 -26 212 246" ${faceData(eyes, c.lips || '100 162 .9')} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <ellipse cx="66" cy="203" rx="25" ry="12" fill="${c.dark}"/><ellipse cx="134" cy="203" rx="25" ry="12" fill="${c.dark}"/>
-    <path d="M50 134 Q10 136 8 172 M150 134 Q190 136 192 172" fill="none" stroke="${c.dark}" stroke-width="17" stroke-linecap="round"/>
+  const c = CRITTERS[key], eyes = c.eyes || [[63, 96, 17], [137, 96, 17]], [cx, cy] = c.cheeks || [43, 123];
+  const line = `stroke="${c.dark}" stroke-width="5"`;
+  return `<svg class="monster critter" stroke="none" viewBox="-6 -26 212 246" data-soft="${c.brow || c.dark}" ${faceData(eyes, c.lips)} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     ${c.back}
-    <path d="${MONSTER_BODIES[0]}" fill="${c.color}" stroke="${c.dark}" stroke-width="6" stroke-linejoin="round"/>
-    ${c.face}
-    <g fill="#ff4f7b" opacity=".35"><circle cx="46" cy="126" r="10"/><circle cx="154" cy="126" r="10"/></g>
-    <g class="m-eyes">${drawEyes(eyes)}</g>
+    ${mirrored(plushLine('M48 142 L16 166', c.dark, 30) + plushLine('M48 142 L16 166', c.color, 20))}
+    <path d="${PLUSH_BODY}" fill="${c.color}"/>
+    ${key === 'bee' ? '' : `<ellipse cx="100" cy="174" rx="44" ry="28" fill="${c.light}"/>`}
+    ${c.face}<path d="${PLUSH_BODY}" fill="none" ${line}/>${c.over || ''}
+    ${mirrored(`<ellipse cx="60" cy="195" rx="24" ry="18" fill="${c.color}" ${line}/>${SOLES[c.sole](c.pad)}`)}
+    <g class="c-blush" fill="${c.blush || '#ffa9b4'}" opacity="${c.blush ? 0.95 : 0.8}"><ellipse cx="${cx}" cy="${cy}" rx="13" ry="9"/><ellipse cx="${200 - cx}" cy="${cy}" rx="13" ry="9"/></g>
+    <g class="m-eyes">${beadEyes(eyes, c.brow || c.dark)}</g>
     ${c.front}
     <g class="m-mouth">${c.mouth}</g><g class="m-sing">${c.open}</g></svg>`;
 }
@@ -116,9 +141,11 @@ const HIDES = [
     b: 'mirror' },
 ];
 /* ---------- colouring pages: every region is one closed path, 200x160 ---------- */
+const paperEye = (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="${r * 0.88 + 2.5}" ry="${r + 2.5}" fill="#fff"/>${mildEye(x, y, r)}`.replace('--reach:3px', '--reach:1.5px'); // for animals: the white edge of eyes, nose and smile shows on dark paint
 const eyeS = (x, y, r = 9) => `<g class="m-eye"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="3"/><g class="m-pupil"><circle cx="${x}" cy="${y + 1}" r="${r * 0.55}" fill="${INK}"/><circle cx="${x + r * 0.2}" cy="${y - r * 0.15}" r="${r * 0.2}" fill="#fff"/></g></g>`;
 const smileS = (x, y, w = 12) => `<g class="m-mouth"><path d="M${x - w} ${y} Q${x} ${y + w} ${x + w} ${y}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/></g>
   <g class="m-sing"><path d="M${x - w} ${y - 2} H${x + w} Q${x + w - 1} ${y + w * 1.2} ${x} ${y + w * 1.2} Q${x - w + 1} ${y + w * 1.2} ${x - w} ${y - 2} Z" fill="#7a1f3d" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="${x}" cy="${y + w * 0.85}" rx="${w * 0.5}" ry="${w * 0.26}" fill="#ff7d9c"/></g>`;
+const paperSmile = (x, y, w) => smileS(x, y, w).replace('<g class="m-mouth">', `$&<path d="M${x - w} ${y} Q${x} ${y + w} ${x + w} ${y}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>`);
 const ring = (x, y, r) => `M${x - r} ${y} A${r} ${r} 0 1 1 ${x + r} ${y} A${r} ${r} 0 1 1 ${x - r} ${y} Z`;
 const PICS = {
   monster: { done: 'giggle',
@@ -142,7 +169,7 @@ const PICS = {
       head: 'M48 66 C48 44 72 32 100 32 C128 32 152 44 152 66 C152 88 128 100 100 100 C72 100 48 88 48 66 Z',
       ball: ring(26, 131, 23),
     }, lines: 'M12 122 Q28 132 44 118 M10 136 Q28 146 46 134 M50 76 L26 72 M52 84 L28 88 M150 76 L174 72 M148 84 L172 88',
-    face: () => eyeS(78, 60, 11) + eyeS(122, 60, 11) + `<path d="M93 70 Q100 66 107 70 Q105 77 100 78 Q95 77 93 70 Z" fill="${INK}"/>` + smileS(100, 84, 9) },
+    face: () => paperEye(76, 60, 11) + paperEye(124, 60, 11) + `<path d="M93 70 Q100 66 107 70 Q105 77 100 78 Q95 77 93 70 Z" fill="${INK}" stroke="#fff" stroke-width="4" paint-order="stroke"/>` + paperSmile(100, 84, 9) },
   fish: { done: 'bubbles',
     regions: {
       ground: 'M-400 138 H4 Q54 124 104 137 Q152 149 196 134 H600 V330 H-400 Z',
@@ -152,7 +179,7 @@ const PICS = {
       middle: 'M112 39.4 A62 44 0 1 0 112 120.6 Q128 80 112 39.4 Z',
       head: 'M72 37.6 A62 44 0 0 0 72 122.4 Q90 80 72 37.6 Z',
       bubble: ring(24, 24, 18),
-    }, lines: 'M14 20 Q16 13 23 12', face: () => eyeS(54, 70, 12) + smileS(46, 92, 9) },
+    }, lines: 'M14 20 Q16 13 23 12', face: () => paperEye(54, 69, 12) + paperSmile(46, 92, 9) },
   car: { done: 'beep',
     regions: {
       ground: 'M-400 130 H600 V330 H-400 Z',

@@ -178,6 +178,7 @@ UI_NAMES = [
     ("coloring", "Coloring", "Раскраска"), ("drawing", "Drawing", "Рисовалка"),
     ("find", "Find it!", "Найди!"), ("puzzle", "Puzzle", "Пазл"),
     ("pages", "Pictures", "Картинки"), ("fashion", "Let's dress up!", "Модница"),
+    ("mirror", "Magic mirror!", "Зеркальце"),
     ("feeding", "Feed me!", "Покорми!"), ("maker", "My monster", "Мой монстрик"),
     ("choir", "Let's sing!", "Песенки"), ("yum", "Yum yum!", "Ням-ням!"),
     ("chat", "Let's chat!", "Поболтаем!"), ("teeth", "Let's brush teeth!", "Чистим зубки!"), ("rides", "Let's go!", "Поехали!"),
@@ -236,6 +237,13 @@ FRIEND_LINES = [ # id, en, ru, how to say it (shown on the recording page)
     ("girl_pretty", "Oh, how pretty!", "Ой, как красиво!", "с восторгом, глядя в зеркало"),
     ("girl_suits", "Does it suit me?", "Мне идёт?", "кокетливо"),
     ("girl_done", "Thank you! I look wonderful!", "Спасибо! Я настоящая модница!", "гордо и радостно"),
+    ("mask_start", "Tap the circle!", "Нажми на кружочек!", "зовёт поиграть: в кружочке включится камера"),
+    ("mask_see", "Oh, who is that?", "Ой, а кто это там?", "удивлённо и радостно: малыш увидел себя"),
+    ("mask_rabbit", "I'm a bunny! Hop, hop!", "Я зайчик! Прыг-прыг!", "весело, как зайчик"),
+    ("mask_cat", "I'm a kitty! Meow!", "Я кошечка! Мяу!", "ласково, как кошечка"),
+    ("mask_bear", "I'm a bear! Stomp, stomp!", "Я мишка! Топ-топ!", "низким добрым голосом"),
+    ("mask_dog", "I'm a puppy! Woof, woof!", "Я собачка! Гав-гав!", "весело, как щенок"),
+    ("mask_bee", "I'm a bee! Buzz, buzz!", "Я пчёлка! Жу-жу!", "тоненько, как пчёлка"),
 ]
 
 # "Find the plane!": assets/find/{en,ru}_<key>.wav (keys and words as in FIND in find.js)

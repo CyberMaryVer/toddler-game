@@ -55,35 +55,37 @@ function scatter(host, kind, n, x, y, up = 1) {
   }
 }
 
-/* ---------- eyes of a mood: [x, y, r] of every eye -> drawing ---------- */
+/* ---------- eyes of a mood: [x, y, r] of every eye -> drawing; soft = the colour of the brows of an animal:
+   it has bead eyes and thin lines instead of white balls in a black ring ---------- */
 const MOOD_EYES = (() => {
   const { L, C, G, F, P, YELLOW, RED, polar } = PEN;
   const f = (v) => +v.toFixed(1);
-  const each = (fn) => (list) => list.map((e) => fn(...e)).join('');
-  const arch = (x, y, r) => L(`M${f(x - r * 0.95)} ${f(y + r * 0.4)} Q${x} ${f(y - r)} ${f(x + r * 0.95)} ${f(y + r * 0.4)}`, INK, 7); // ^
-  const hang = (x, y, r) => L(`M${f(x - r * 0.95)} ${f(y - r * 0.15)} Q${x} ${f(y + r * 1.05)} ${f(x + r * 0.95)} ${f(y - r * 0.15)}`, INK, 7); // a closed lid
+  const each = (fn) => (list, soft) => list.map((e) => fn(...e, soft)).join('');
+  const pen = (soft, w = 7) => (soft ? ['#3a2c40', 4.5] : [INK, w]);
+  const arch = (x, y, r, soft) => L(`M${f(x - r * 0.95)} ${f(y + r * 0.4)} Q${x} ${f(y - r)} ${f(x + r * 0.95)} ${f(y + r * 0.4)}`, ...pen(soft)); // ^
+  const hang = (x, y, r, soft) => L(`M${f(x - r * 0.95)} ${f(y - r * 0.15)} Q${x} ${f(y + r * 1.05)} ${f(x + r * 0.95)} ${f(y - r * 0.15)}`, ...pen(soft)); // a closed lid
   const ball = (x, y, r, dx, dy, pupil = 0.52) => C(x, y, r, '#fff', 4, INK) + C(f(x + r * dx), f(y + r * dy), f(r * pupil), INK, 0) + C(f(x + r * (dx + 0.18)), f(y + r * (dy - 0.2)), f(r * 0.18), '#fff', 0);
   const side = (x) => (Math.abs(x - 100) < 8 ? 0 : Math.sign(100 - x)); // towards the nose
   return {
     joy: each(arch),
-    tears: (list) => each(arch)(list) + [list[0], list[list.length > 1 ? 1 : 0]].map(([x, y, r], i) => G(`translate(${f(x + (i ? 1 : -1) * r * 1.15)} ${f(y + r * 0.75)}) scale(.24)`, P('M0 -26 C14 -6 19 0 19 7 A19 17 0 0 1 -19 7 C-19 0 -14 -6 0 -26 Z', '#7cc3ff', 8))).join(''),
+    tears: (list, soft) => each(arch)(list, soft) + [list[0], list[list.length > 1 ? 1 : 0]].map(([x, y, r], i) => G(`translate(${f(x + (i ? 1 : -1) * r * 1.15)} ${f(y + r * 0.75)}) scale(.24)`, P('M0 -26 C14 -6 19 0 19 7 A19 17 0 0 1 -19 7 C-19 0 -14 -6 0 -26 Z', '#7cc3ff', 8))).join(''),
     bliss: each(hang),
-    love: each((x, y, r) => G(`translate(${x} ${y}) scale(${f(r / 16)})`, `<g class="mood-beat">${P('M0 17 C-29 -3 -23 -25 0 -12 C23 -25 29 -3 0 17 Z', RED, 4)}</g>`)),
-    star: each((x, y, r) => {
+    love: each((x, y, r, soft) => G(`translate(${x} ${y}) scale(${f(r / (soft ? 19 : 16))})`, `<g class="mood-beat">${P('M0 17 C-29 -3 -23 -25 0 -12 C23 -25 29 -3 0 17 Z', soft ? '#ff7f98' : RED, 4)}</g>`)),
+    star: each((x, y, r, soft) => {
       let d = '';
       for (let i = 0; i < 10; i++) d += (i ? 'L' : 'M') + polar(x, y, i % 2 ? r * 0.58 : r * 1.25, (i / 5 - 0.5) * Math.PI);
-      return P(d + 'Z', YELLOW, 5, INK);
+      return soft ? P(d + 'Z', '#ffd75e', 3.5, '#c98a2b') : P(d + 'Z', YELLOW, 5, INK);
     }),
-    wow: each((x, y, r) => ball(x, y, f(r * 1.2), 0, 0.05, 0.36)),
-    squeeze: each((x, y, r) => {
+    wow: each((x, y, r, soft) => soft ? beadEye(x, y, r, 0, 0, 1.12) + brow(x, y, r, soft, 5) : ball(x, y, f(r * 1.2), 0, 0.05, 0.36)),
+    squeeze: each((x, y, r, soft) => {
       const k = side(x), a = r * 0.8, b = r * 0.7;
-      if (k) return L(`M${f(x - k * a)} ${f(y - b)} L${f(x + k * a * 0.7)} ${y} L${f(x - k * a)} ${f(y + b)}`, INK, 7);
+      if (k) return L(`M${f(x - k * a)} ${f(y - b)} L${f(x + k * a * 0.7)} ${y} L${f(x - k * a)} ${f(y + b)}`, ...pen(soft));
       const fold = (s) => `M${f(x - s * a)} ${f(y - b * 0.6)} L${f(x - s * a * 0.4)} ${y} L${f(x - s * a)} ${f(y + b * 0.6)}`; // the eye in the middle: >-<
       return L(`${fold(1)} M${f(x - a * 0.4)} ${y} H${f(x + a * 0.4)} ${fold(-1)}`, INK, 6);
     }),
-    side: each((x, y, r) => ball(x, y, r, -0.36, -0.3)),
-    cross: each((x, y, r) => ball(x, y, r, side(x) * 0.4, side(x) ? 0.12 : 0.4)),
-    wink: (list) => list.map(([x, y, r], i) => (i === list.length - 1 ? arch(x, y, r) : ball(x, y, r, 0.1, 0.05))).join(''),
+    side: each((x, y, r, soft) => soft ? beadEye(x, y, r, -0.45, -0.2) + brow(x, y, r, soft, x < 100 ? 0 : 5) : ball(x, y, r, -0.36, -0.3)),
+    cross: each((x, y, r, soft) => soft ? beadEye(x, y, r, side(x) * 0.5, 0.1) + brow(x, y, r, soft, 3) : ball(x, y, r, side(x) * 0.4, side(x) ? 0.12 : 0.4)),
+    wink: (list, soft) => list.map(([x, y, r], i) => (i === list.length - 1 ? arch(x, y, r, soft) : soft ? beadEye(x, y, r) + brow(x, y, r, soft, 2) : ball(x, y, r, 0.1, 0.05))).join(''),
   };
 })();
 
@@ -200,12 +202,14 @@ function makeFace(pet, eyes, lips) {
   const old = svg.querySelector('.mood');
   if (old) old.remove();
   pet.classList.toggle('moody', !!eyes);
+  const own = svg.querySelector('.c-blush');
+  if (own) own.classList.toggle('mood-cheeks', !!eyes && lips === 'chew'); // an animal chews with its own cheeks
   if (eyes) {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    const [x, y, k] = svg.dataset.lips.split(' ');
+    const [x, y, k] = svg.dataset.lips.split(' '), soft = svg.dataset.soft; // only animals have it: a wide mouth keeps off the nose, an elephant blows away from its trunk
     g.setAttribute('class', 'mood');
-    g.innerHTML = MOOD_EYES[eyes](svg.dataset.eyes.split(' ').map((e) => e.split(',').map(Number)))
-      + `<g class="mood-lips" transform="translate(${x} ${y}) scale(${k})">${MOOD_LIPS[lips]}</g>`;
+    g.innerHTML = MOOD_EYES[eyes](svg.dataset.eyes.split(' ').map((e) => e.split(',').map(Number)), soft)
+      + `<g class="mood-lips" transform="translate(${x} ${soft && lips === 'big' ? +y + 2.5 : y}) scale(${soft && lips === 'blow' && x < 90 ? `-${k} ${k}` : k})">${soft ? MOOD_LIPS[lips].replaceAll(INK, PLUM).replaceAll('#7a1f3d', '#b34a66').replace(/<g class="mood-cheeks".*?<\/g>/, '') : MOOD_LIPS[lips]}</g>`;
     svg.appendChild(g);
   }
   return (pet._mood = ++moodTurn);

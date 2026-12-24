@@ -59,7 +59,7 @@ function openSurprise(id) {
   }
   if (kind === 'guest') {
     const guest = findItem('animals', key), say = (thing) => { replay(thing, 'm-hop'); speakItem('animals', guest); };
-    return { html: critterSVG(key).replace('</svg>', `<g transform="translate(24 14) scale(.76)">${HAT('', '#b03a78')}</g></svg>`), first: say,
+    return { html: critterSVG(key).replace('</svg>', `<g transform="${key === 'frog' ? 'translate(44 17) scale(.56)' : 'translate(24 14) scale(.76)'}">${HAT('', '#b03a78')}</g></svg>`), first: say,
       again: (thing, n) => { if (n % 2) react(thing, outOfHat('present', TREATED)); else { makeFace(thing); say(thing); } } };
   }
   if (kind === 'monster') {

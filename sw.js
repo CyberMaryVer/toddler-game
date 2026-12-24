@@ -5,7 +5,7 @@
      use, so anything the child has opened once works offline afterwards.
    On every release set V to the same number as ?v= in index.html: it drops the
    old cache and precaches the new code, so even a first visit works offline. */
-const V = '26';
+const V = '27';
 const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',
@@ -24,6 +24,7 @@ const SHELL = [
   './find.js?v=' + V,
   './pages.js?v=' + V,
   './dress.js?v=' + V,
+  './mirror.js?v=' + V,
   './play.js?v=' + V,
   './app.js?v=' + V,
   './manifest.webmanifest',
