@@ -1,6 +1,6 @@
 # Игралочка · Playtime
 
-A toddler game (about 2–3 years) with 31 mini-games. No installs, no internet,
+A toddler game (about 2–3 years) with 34 mini-games. No installs, no internet,
 no dependencies — one tap on anything makes it react with sound and animation.
 There are no wrong answers anywhere.
 
@@ -15,7 +15,7 @@ can't leave the game.
 
 ## How it is laid out for a 2–3-year-old
 
-- The menu is five picture tabs: monsters, play, draw, words, learn. Tabs and
+- The menu is six picture tabs: monsters, play, draw, words, learn, New Year. Tabs and
   games say their name out loud when tapped.
 - Nothing scrolls. Tiles are sized to the screen; long lists turn like pages
   (big yellow arrows or a swipe, and they wrap around).
@@ -28,6 +28,9 @@ can't leave the game.
 
 | Game | What happens on tap | Language |
 |---|---|---|
+| 🪟 Окошко / Frosty window | Wipe the frost away with a finger to meet a reindeer, a bunny or a fox. Three taps also work. Tap again to meet the next visitor. | EN/RU |
+| 🎁 Сюрприз! / Surprise! | Open three boxes to find the animals. Tap a friend to hide it. Once all three appear, tap again to switch hiding places. | EN/RU |
+| ☃️ Снеговик / Snowman | Roll three snowballs anywhere on the screen. Each grows with distance, keeps its size between swipes and hops into place when ready. The finished snowman waves and a present opens automatically. Short taps also roll the ball. | EN/RU |
 | 🔤 Буквы / Letters | letter pops up big + its name is spoken | EN or RU alphabet (toggle) |
 | 🔢 Цифры / Numbers | number 1–10 + counting dots, name spoken | EN/RU (toggle) |
 | 🐮 Животные / Animals | the animal makes its sound, real photo pops up | sound is universal |
@@ -87,7 +90,7 @@ automatically, one file at a time is fine.
 | `assets/colors/` | `en_<color>.wav`, `ru_<color>.wav` | 20 |
 | `assets/shapes/` | `en_<shape>.wav`, `ru_<shape>.wav` | 16 |
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
-| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 72 |
+| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 80 |
 | `assets/scenes/` | water drops, stacking and tumbling blocks, blanket and light switch (finished sound effects) | 5 |
 | `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says; `…_thanks.wav`, `…_hello.wav` — the fed animal and the painted hand | 18 |
 | `assets/reactions/` | `en_<mood>.wav`, `ru_<mood>.wav` — how the monsters and animals react (“Mmm!”, “Achoo!”). Silent placeholders: until they are recorded, the game makes a wordless sound of its own | 40 |
@@ -110,8 +113,10 @@ Russian words one by one, hears where each word begins and ends, trims it, evens
 out the loudness and goes on to the next. You can stop and continue at any time.
 
 The menu names are under «Названия игр». The optional lines for
-[Дождик](http://localhost:3042/record.html#rain), [Башня](http://localhost:3042/record.html#tower)
-and [Бай-бай](http://localhost:3042/record.html#bedtime) each have their own section. They are
+[Дождик](http://localhost:3042/record.html#rain), [Башня](http://localhost:3042/record.html#tower),
+[Бай-бай](http://localhost:3042/record.html#bedtime),
+[Окошко](http://localhost:3042/record.html#window), [Сюрприз!](http://localhost:3042/record.html#surprise)
+and [Снеговик](http://localhost:3042/record.html#snowman) each have their own section. They are
 saved a little higher than spoken, like all phrases of the monsters (`HIGHER` in `record.js`).
 Reload the local game after recording. Until you record a line the game keeps
 its usual sound effects and bedtime greetings.
@@ -156,6 +161,7 @@ your real assets are safe.
 - `friends.js` — the talking monsters and the teeth to brush
 - `rides.js` — the plane, the helicopter and the car
 - `scenes.js` — Rain and Tower in Play, Bedtime in Monsters
+- `winter.js` — Frosty Window, Surprise and Snowman share a set of animals, presents and winter scenery
 - `transport.js` — drawings of the ten kinds of transport for “Find it!”
 - `find.js` — “Find it!”, the fanfare and the fireworks (`fireworks(node)`)
 - `pages.js` — the eight pages of “Pictures” and what each does when it is finished

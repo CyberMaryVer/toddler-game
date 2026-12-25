@@ -47,6 +47,9 @@ const T = {
     rain:      { ru: 'Дождик',    en: 'Rain',     tint: '#a4e4ff' },
     tower:     { ru: 'Башня',     en: 'Tower',    tint: '#ffe2ac' },
     bedtime:   { ru: 'Бай-бай',   en: 'Bedtime',  tint: '#c9c3ff' },
+    window:    { ru: 'Окошко',    en: 'Frosty window', tint: '#bce8ff' },
+    surprise:  { ru: 'Сюрприз!',  en: 'Surprise!', tint: '#ffe0b2' },
+    snowman:   { ru: 'Снеговик',  en: 'Snowman',  tint: '#c6efff' },
     yum:       { ru: 'Ням-ням',   en: 'Yum-yum',   icon: () => monsterSVG(YUM_MONSTER),   tint: '#b6ecff' },
   },
 };
@@ -63,6 +66,8 @@ const WORLDS = [
     games: ['animals', 'family', 'fruits', 'food', 'toys', 'transport'] },
   { id: 'learn', ru: 'Учиться',  en: 'Learn', tint: '#a6d8ff',
     games: ['letters', 'numbers', 'colors', 'shapes', 'weather', 'emotions'] },
+  { id: 'newyear', ru: 'Новый год', en: 'New Year', tint: '#a5eadb',
+    games: ['window', 'surprise', 'snowman'] },
 ];
 // a game added to T.games but not to a world must still be reachable
 Object.keys(T.games).filter((g) => !WORLDS.some((w) => w.games.includes(g)))
@@ -1010,6 +1015,9 @@ const RENDERERS = {
   rain: renderRain,
   tower: renderTower,
   bedtime: renderBedtime,
+  window: renderWindow,
+  surprise: renderSurprise,
+  snowman: renderSnowman,
 };
 for (const topic of Object.keys(DATA.topics)) RENDERERS[topic] = () => renderVocab(topic);
 

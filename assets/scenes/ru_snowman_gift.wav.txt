@@ -1,0 +1,2 @@
+Voice recording (RU): say "А вот и подарок!". Hint: "с удивлением, когда открылась коробка".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.

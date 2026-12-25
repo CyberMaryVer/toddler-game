@@ -164,6 +164,9 @@ const SCENE_GROUPS = [
   ['rain', 'Игра «Дождик»', ['ask', 'bloom', 'rainbow', 'buds']],
   ['tower', 'Игра «Башня»', ['ask', 'block', 'roof', 'ready', 'fall']],
   ['bedtime', 'Игра «Бай-бай»', ['ask', 'warm', 'lamp', 'dark', 'light', 'night', 'morning']],
+  ['window', 'Игра «Окошко»', ['ask', 'deer', 'rabbit', 'fox']],
+  ['surprise', 'Игра «Сюрприз!»', ['ask', 'fox', 'rabbit', 'bear', 'all']],
+  ['snowman', 'Игра «Снеговик»', ['ask', 'base', 'head', 'ready', 'gift']],
 ];
 const folderOf = (w) => w.path.split('/')[0];
 const topicOf = (w) => (folderOf(w) === 'scenes' ? w.path.split('/')[1].split('_')[1] : folderOf(w));

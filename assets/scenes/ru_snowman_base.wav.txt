@@ -1,0 +1,2 @@
+Voice recording (RU): say "Вот какой большой! Скатаем ещё?". Hint: "с удивлением, первый ком встал на место".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.

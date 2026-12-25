@@ -1,0 +1,2 @@
+Voice recording (RU): say "Все нашлись!". Hint: "с восторгом, все подарки открыты".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.

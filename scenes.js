@@ -8,7 +8,8 @@ const SCENE_SOUNDS = {
   bedtime: ['assets/scenes/blanket.wav', 'assets/scenes/switch.wav'],
 };
 
-const { renderRain, renderTower, renderBedtime } = (() => {
+/* Shared brushes and stage for the New Year games. */
+const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
   const W = 720,
     ink = '#392941',
     white = '#fffefa',
@@ -89,7 +90,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
     stage.style.background = sky;
     stage.append(targets, live);
     $screen.appendChild(stage);
-    const sounds = SCENE_SOUNDS[name];
+    const sounds = SCENE_SOUNDS[name] || [];
     const prefix = `assets/scenes/ru_${name}_`;
     const lines = state.lang === 'ru' ? [...ownVoice.keys()].filter((key) => key.startsWith(prefix)) : [];
     warmVoices([...sounds, ...lines]);
@@ -126,7 +127,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
     }
     function invite(id) {
       asked[id] = (asked[id] || 0) + 1;
-      if (asked[id] <= 3) speakLine(id); // three times is enough
+      if (asked[id] <= 3) speakLine(id, game.aloud && (() => game.aloud(id))); // three times is enough
     }
     // The finished picture stays until its phrase has been heard. Taps
     // meanwhile only make it hop, or a child who keeps tapping never sees it.
@@ -961,5 +962,6 @@ const { renderRain, renderTower, renderBedtime } = (() => {
       };
     });
   }
-  return { renderRain, renderTower, renderBedtime };
+  const SCENE = { W, ink, white, gold, all, group, put, tag, motion, fade, p, l, e, dot, box, paint, light, clamp, label, reduced, sheen, twinkle, heart, star, face, animate, startScene };
+  return { renderRain, renderTower, renderBedtime, SCENE };
 })();
