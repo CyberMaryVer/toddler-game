@@ -90,14 +90,36 @@ const { renderRain, renderTower, renderBedtime } = (() => {
     stage.append(targets, live);
     $screen.appendChild(stage);
     const sounds = SCENE_SOUNDS[name];
-    warmVoices(sounds);
+    const prefix = `assets/scenes/ru_${name}_`;
+    const lines = state.lang === 'ru' ? [...ownVoice.keys()].filter((key) => key.startsWith(prefix)) : [];
+    warmVoices([...sounds, ...lines]);
+    const prompted = new Set();
     let H = 480,
       busy = false,
       start = null,
+      speech = null,
+      speakAfter = 0,
       pending = null;
     const part = (id) => svg.querySelector('[data-part="' + id + '"]');
     const boing = (id) => animate(part(id), ['scale(.92,1.04)', 'scale(1.08,.92)', 'scale(.98,1.03)', 'scale(1)'], 425);
-    const sound = (i = 0) => playVoice(sounds[i], () => {});
+    // playVoice stops the previous clip. Let the effect finish first, but
+    // discard a queued response as soon as the child does something else.
+    function sound(i, duration) {
+      clearTimeout(speech);
+      speakAfter = performance.now() + duration;
+      playVoice(sounds[i], () => {});
+    }
+    function speakLine(id, fallback) {
+      const src = prefix + id + '.wav';
+      const recorded = state.lang === 'ru' && ownVoice.has(src);
+      if (!recorded && !fallback) return;
+      clearTimeout(speech);
+      speech = setTimeout(() => {
+        if (!stage.isConnected || document.hidden) return;
+        if (recorded) playVoice(src, fallback || (() => {}));
+        else fallback();
+      }, Math.max(0, speakAfter - performance.now()));
+    }
     function pause(ms, then) {
       busy = true;
       pending = setTimeout(() => {
@@ -165,8 +187,9 @@ const { renderRain, renderTower, renderBedtime } = (() => {
       pause,
       burst,
       target,
-      say: (ru, en) => {
+      say: (id, ru, en, fallback) => {
         live.textContent = label(ru, en);
+        speakLine(id, fallback);
       },
     });
     dragOrTap(stage, {
@@ -186,8 +209,19 @@ const { renderRain, renderTower, renderBedtime } = (() => {
         else game.tap(from, point(ev));
       },
     });
-    idleHint = () => (reduced() || busy || start ? null : part(game.hint()));
-    leaveScreen = () => clearTimeout(pending);
+    idleHint = () => {
+      if (busy || start) return null;
+      const prompt = game.prompt();
+      if (prompt && !prompted.has(prompt)) {
+        prompted.add(prompt);
+        speakLine(prompt);
+      }
+      return reduced() ? null : part(game.hint());
+    };
+    leaveScreen = () => {
+      clearTimeout(pending);
+      clearTimeout(speech);
+    };
     relayout = () => {
       start = null;
       H = Math.max(480, Math.round((W * stage.clientHeight) / stage.clientWidth));
@@ -355,13 +389,13 @@ const { renderRain, renderTower, renderBedtime } = (() => {
           if (!done()) part('cloud').setAttribute('transform', `translate(${cloudAt(q.x) - cloudX} 0)`);
         },
         tap(from, q) {
-          sound();
+          sound(0, 410);
           if (done()) {
             flowers.fill(false);
             cloudX = 360;
             draw();
             boing('puff');
-            say('Три бутона на полянке', 'Three new buds');
+            say('buds', 'Три бутона на полянке!', 'Three new buds');
             return;
           }
           let i = pick(q);
@@ -379,11 +413,12 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             burst(gardenX[i], ground + 302 - lift);
             if (done()) {
               animate(part('bow'), ['translateY(260px)', 'translateY(0)'], 670);
-              say('Все цветы раскрылись! Радуга!', 'All three flowers bloomed! A rainbow!');
+              say('rainbow', 'Все цветы раскрылись! Радуга!', 'All three flowers bloomed! A rainbow!');
               pause(650);
-            } else say('Цветок распустился!', 'A flower bloomed!');
+            } else say('bloom', 'Цветок распустился!', 'A flower bloomed!');
           });
         },
+        prompt: () => (done() ? null : 'ask'),
         hint: () => (done() ? 'bow' : 'puff'),
       };
     });
@@ -542,9 +577,11 @@ const { renderRain, renderTower, renderBedtime } = (() => {
           const before = spots;
           const fall = stacked(i);
           if (fall) {
+            sound(1, 680);
             stack.length = 0;
-            say('Бух! Кубики разлетелись!', 'Down come the blocks!');
+            say('fall', 'Бух! Кубики разлетелись!', 'Down come the blocks!');
           } else {
+            sound(0, 210);
             if (part('b' + i).hasAttribute('transform')) {
               before[i].x += q.x - from.x;
               before[i].y += q.y - from.y;
@@ -552,11 +589,11 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             // The roof is always welcome. Further blocks slip underneath it.
             if (stacked(roof)) stack.splice(stack.length - 1, 0, i);
             else stack.push(i);
-            if (stack.length === 5) say('Башня готова!', 'Tower complete!');
-            else say('Кубик на месте!', 'In place!');
+            if (stack.length === 5) say('ready', 'Башня готова!', 'Tower complete!');
+            else if (i === roof) say('roof', 'Крыша на месте!', 'Roof in place!');
+            else say('block', 'Кубик на месте!', 'In place!');
           }
           draw();
-          sound(fall ? 1 : 0);
           spots.forEach(({ x, y, k }, j) => {
             const dx = before[j].x - x,
               dy = before[j].y - y;
@@ -578,6 +615,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
           else if (stack.length === 5) burst(360, spots[roof].y + 30, true);
           pause(reduced() ? 90 : fall ? 480 : 300);
         },
+        prompt: () => (stack.length === 5 ? null : 'ask'),
         hint: () => 'b' + (stack.length === 5 ? roof : spots.findIndex((_, i) => !stacked(i))),
       };
     });
@@ -749,18 +787,20 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             boing('friend');
             boing('lamp');
           }
-          sound(lamp || waking ? 1 : 0);
+          sound(lamp || waking ? 1 : 0, asleep() || waking ? 480 : lamp ? 300 : 430);
           if (asleep() || waking) {
             const line = waking ? 'hello' : 'night';
-            say(waking ? 'Доброе утро!' : 'Спокойной ночи!', waking ? 'Good morning!' : 'Good night!');
-            pause(480, () => sayFriend(line, CHAT[line]));
+            say(waking ? 'morning' : 'night', waking ? 'Доброе утро!' : 'Спокойной ночи!', waking ? 'Good morning!' : 'Good night!',
+              () => sayFriend(line, CHAT[line]));
+            pause(480);
           } else {
-            if (!on) say('Ночник погас', 'The light is off');
-            else if (up) say('Монстрику тепло', 'All tucked in');
-            else say('Ночник светит', 'The light is on');
+            if (!on) say('dark', 'Ночник погас.', 'The light is off');
+            else if (up) say('warm', 'Монстрику тепло!', 'All tucked in');
+            else say('light', 'Ночник светит!', 'The light is on');
             pause(310);
           }
         },
+        prompt: () => (asleep() ? null : up ? 'lamp' : 'ask'),
         hint: () => (asleep() ? 'friend' : up ? 'lamp' : 'hands'),
       };
     });

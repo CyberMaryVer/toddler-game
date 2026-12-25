@@ -1,0 +1,2 @@
+Voice recording (RU): say "Все цветы раскрылись! Радуга!". Hint: "сделай маленькую паузу перед радугой".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.

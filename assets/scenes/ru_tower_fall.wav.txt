@@ -1,0 +1,2 @@
+Voice recording (RU): say "Бух! Кубики разлетелись!". Hint: "игриво, скажи «бух» без резкого звука".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.

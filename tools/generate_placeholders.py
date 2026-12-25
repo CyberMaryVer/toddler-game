@@ -375,9 +375,38 @@ def put_txt(path: Path, text: str) -> None:
     path.write_text(text.strip() + "\n", encoding="utf-8")
 
 
+# Optional narration is only played from my-voice/ or an imported family pack.
+# The editor discovers these prompts without needing silent audio files.
+SCENE_LINES = [
+    ("rain_ask", "Польём цветочки?", "ласково пригласи поиграть с тучкой"),
+    ("rain_bloom", "Цветок распустился!", "с радостью, когда раскрывается бутон"),
+    ("rain_rainbow", "Все цветы раскрылись! Радуга!", "сделай маленькую паузу перед радугой"),
+    ("rain_buds", "Три бутона на полянке!", "с улыбкой, когда полянка появляется снова"),
+    ("tower_ask", "Давай построим башню!", "бодро пригласи поиграть"),
+    ("tower_block", "Кубик на месте!", "коротко, так можно сказать про каждый кубик"),
+    ("tower_roof", "Крыша на месте!", "радостно, когда ребёнок поставил крышу"),
+    ("tower_ready", "Башня готова!", "с восторгом, когда все детали на месте"),
+    ("tower_fall", "Бух! Кубики разлетелись!", "игриво, скажи «бух» без резкого звука"),
+    ("bedtime_ask", "Укроем монстрика?", "мягко предложи взять одеяло"),
+    ("bedtime_warm", "Монстрику тепло!", "тихо, с улыбкой, когда монстрик укрыт"),
+    ("bedtime_lamp", "Погасим ночник?", "вполголоса, монстрик уже под одеялом"),
+    ("bedtime_dark", "Ночник погас.", "спокойно, когда свет выключили первым"),
+    ("bedtime_light", "Ночник светит!", "мягко, когда снова включили свет"),
+    ("bedtime_night", "Спокойной ночи!", "тихо и протяжно, монстрик засыпает"),
+    ("bedtime_morning", "Доброе утро!", "чуть бодрее, монстрик проснулся"),
+]
+
+
+def write_scene_prompts() -> None:
+    for key, text, hint in SCENE_LINES:
+        put_txt(ASSETS / "scenes" / f"ru_{key}.wav.txt",
+                f'Voice recording (RU): say "{text}". Hint: "{hint}".\n{VOICE_FORMAT}')
+
+
 def main() -> None:
     wav = silent_wav_bytes()
     jpeg = jpeg_1x1_bytes()
+    write_scene_prompts()
 
     # letters ------------------------------------------------------------
     for ch in EN_LETTERS:

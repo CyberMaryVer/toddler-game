@@ -109,6 +109,12 @@ best; a `.jpg` file must be renamed to `.jpeg`).
 Russian words one by one, hears where each word begins and ends, trims it, evens
 out the loudness and goes on to the next. You can stop and continue at any time.
 
+Record the menu names under «Названия игр». The optional lines for
+[Дождик](http://localhost:3042/record.html#rain), [Башня](http://localhost:3042/record.html#tower)
+and [Бай-бай](http://localhost:3042/record.html#bedtime) each have their own section.
+Reload the local game after recording. Until you record a line the game keeps
+its usual sound effects and bedtime greetings.
+
 - The recordings go to `my-voice/` (same paths as in `assets/`). The folder is
   git-ignored, so it is never on GitHub. `deploy.sh` takes it to the Google Cloud
   copy together with `assets/family/`; anyone who knows that address can open them.

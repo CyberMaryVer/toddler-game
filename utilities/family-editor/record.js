@@ -160,11 +160,22 @@ const mic = {
 
 /* ---------- words ---------- */
 
+const SCENE_GROUPS = [
+  ['rain', 'Игра «Дождик»', ['ask', 'bloom', 'rainbow', 'buds']],
+  ['tower', 'Игра «Башня»', ['ask', 'block', 'roof', 'ready', 'fall']],
+  ['bedtime', 'Игра «Бай-бай»', ['ask', 'warm', 'lamp', 'dark', 'light', 'night', 'morning']],
+];
+function topicOf(w) {
+  const [folder, file] = w.path.split('/');
+  return folder === 'scenes' ? file.split('_')[1] : folder;
+}
+
 const GROUPS = [
   ['fruits', 'Фрукты'], ['food', 'Еда'], ['toys', 'Игрушки'], ['transport', 'Транспорт'], ['weather', 'Погода'],
   ['emotions', 'Эмоции'], ['colors', 'Цвета'], ['shapes', 'Фигуры'], ['numbers', 'Цифры'],
   ['letters', 'Буквы', 'название буквы'],
   ['ui', 'Названия игр', 'это игра говорит в меню'],
+  ...SCENE_GROUPS.map(([id, title]) => [id, title]),
   ['monsters', 'Фразы монстриков', 'говори весело: голос сам станет повыше, как у монстрика'],
   ['reactions', 'Реакции монстриков и зверят', 'голос сам станет повыше'],
   ['friends', 'Монстрики, модница и зеркальце', 'голос сам станет повыше'],
@@ -198,7 +209,8 @@ function picture(w) {
   box.classList.remove('moody');
   const sign = (text, color) => `<b class="sign" style="color:${color}">${text}</b>`;
   const item = (DATA.topics[w.topic] || DATA[w.topic] || []).find((i) => i.key === key);
-  if (w.topic === 'letters') box.innerHTML = sign(DATA.lettersRu[parseInt(key, 10) - 1][0], '#2f9bff');
+  if (w.path.startsWith('scenes/')) box.innerHTML = iconSVG(w.topic, 'ru');
+  else if (w.topic === 'letters') box.innerHTML = sign(DATA.lettersRu[parseInt(key, 10) - 1][0], '#2f9bff');
   else if (w.topic === 'numbers') box.innerHTML = sign(parseInt(key, 10), '#8e6bff');
   else if (w.topic === 'colors') box.innerHTML = `<div class="swatch" style="background:${item.hex}"></div>`;
   else if (w.topic === 'shapes') box.innerHTML = sign(SHAPES[key] + '\uFE0E', item.color);
@@ -469,10 +481,21 @@ document.addEventListener('click', (e) => { const b = e.target.closest('button, 
     return;
   }
   // as in the game, not by the alphabet
-  const order = [...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`), ...Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES, ...MASK_LINES }).map((id) => `friends/ru_${id}.wav`)];
+  const order = [
+    ...SCENE_GROUPS.flatMap(([game, , lines]) => lines.map((id) => `scenes/ru_${game}_${id}.wav`)),
+    ...Object.keys(REACTIONS).map((id) => `reactions/ru_${id}.wav`),
+    ...Object.keys({ ...CHAT, ...TEETH_LINES, ...GIRL_LINES, ...MASK_LINES }).map((id) => `friends/ru_${id}.wav`),
+  ];
   list.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
-  words = GROUPS.flatMap(([topic, title, hint = '']) => list.filter((w) => w.path.split('/')[0] === topic).map((w) => ({ ...w, topic, title, hint: [w.hint, hint].filter(Boolean).join(' · ') })));
+  words = GROUPS.flatMap(([topic, title, hint = '']) => list.filter((w) => topicOf(w) === topic).map((w) => ({ ...w, topic, title, hint: [w.hint, hint].filter(Boolean).join(' · ') })));
   buildList();
-  show(Math.max(0, words.findIndex((w) => !w.done)));
+  function openGroup() {
+    const topic = location.hash.slice(1);
+    const first = words.findIndex((w) => w.topic === topic);
+    const next = words.findIndex((w) => !w.done && (first < 0 || w.topic === topic));
+    show(next < 0 ? Math.max(0, first) : next);
+  }
+  openGroup();
+  window.addEventListener('hashchange', () => { if (!run && !unsaved) openGroup(); });
   say('Нажми «Начать» и говори слова по одному. Страница сама поймёт, когда слово закончилось');
 })();

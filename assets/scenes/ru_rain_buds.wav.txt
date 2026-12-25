@@ -1,0 +1,2 @@
+Voice recording (RU): say "Три бутона на полянке!". Hint: "с улыбкой, когда полянка появляется снова".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.
