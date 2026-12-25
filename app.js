@@ -916,8 +916,8 @@ async function loadFamilyPack() {
   } catch (e) { /* no pack yet */ }
   try { Object.entries(JSON.parse(localStorage.getItem('tg-named-text')) || {}).forEach(([p, say]) => namedText.set('assets/' + p, say)); } catch (e) { /* no pack yet */ }
   if (location.hostname.endsWith('github.io')) return; // the public copy has no recordings
-  try { // the editor's computer and the Google Cloud copy have the recordings themselves
-    for (const w of await (await fetch('/words')).json()) {
+  try { // the editor's computer and the Google Cloud copy have the recordings themselves; asked for beside the page, so it works under any address
+    for (const w of await (await fetch('words')).json()) {
       if (w.done) ownVoice.set('assets/' + w.path, `my-voice/${w.path}?v=${w.done}`);
       if (w.path.startsWith('friends/') && !namedText.has('assets/' + w.path)) namedText.set('assets/' + w.path, w.say); // with the child's name, if it is known there
     }

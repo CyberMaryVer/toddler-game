@@ -40,9 +40,9 @@ can't leave the game.
 | 🍬 Ням-ням / Yum-yum | the monster asks for a candy of its own colour; any other candy says its colour and gets a funny “not that one” face. Every candy is met with another face, movement and sound (`moods.js`) | EN/RU |
 | 💬 Поболтаем! / Let's chat! | several monsters talk to the child, eighteen phrases, each with a scene of its own: waves, asks how you are (and listens to the answer), brings a ball or a toy, hides behind a bush, holds out a paw for a high five, falls asleep, does a somersault… (`friends.js`) | EN/RU |
 | 🪥 Чистим зубки / Brush teeth | brush a monster's teeth with a finger: spots fade, foam grows, clean teeth sparkle; then carry the glass of water to the mouth (a tap works too), a gargle and a thank you | EN/RU |
-| 🌙 Бай-бай / Bedtime | tuck in the little purple monster and turn off its cat nightlight in either order. It falls asleep and says good night. Tap again to wake it up | EN/RU |
-| 🌦️ Дождик / Rain | tap a bud or slide the cloud over it. When all three flowers bloom a rainbow appears. Tap again to start a new garden | no words needed |
-| 🧱 Башня / Tower | tap or drag blocks to build a tower in any order, even roof first. Tap the tower at any height to send the blocks tumbling | no words needed |
+| 🌙 Бай-бай / Bedtime | pull the blanket over the little purple monster (a tap works too) and turn off its cat nightlight, in either order. It falls asleep and says good night. Tap again to wake it up | EN/RU |
+| 🌦️ Дождик / Rain | tap a bud or hold the rain cloud over it. When all three flowers bloom a rainbow appears. Tap again to start a new garden | no words needed |
+| 🧱 Башня / Tower | tap or drag blocks to build a tower in any order, even roof first. Pull the top piece off again, or tap the tower at any height to send the blocks tumbling | no words needed |
 | 🚪 Ку-ку! / Peekaboo | somebody hides in a gift, a bush, an egg, behind a door: tap — “peekaboo!” — and family, an animal or the child's own monster pops out and speaks. Found friends stay; when all are found they hop and hide again | RU voices / animal sounds |
 | 🫧 Пузырики / Bubbles | the child's monster blows bubbles; pop them (a sliding hand works too), one carries an animal that says its sound and hops away; a tap on empty sky makes a new bubble | animal sounds |
 | 🖍️ Раскраска / Coloring | six pictures; paint spreads from the finger; when every part is coloured the picture comes alive. The sponge wipes, a second tap on it brings the picture back | color names EN/RU |
@@ -109,9 +109,10 @@ best; a `.jpg` file must be renamed to `.jpeg`).
 Russian words one by one, hears where each word begins and ends, trims it, evens
 out the loudness and goes on to the next. You can stop and continue at any time.
 
-Record the menu names under «Названия игр». The optional lines for
+The menu names are under «Названия игр». The optional lines for
 [Дождик](http://localhost:3042/record.html#rain), [Башня](http://localhost:3042/record.html#tower)
-and [Бай-бай](http://localhost:3042/record.html#bedtime) each have their own section.
+and [Бай-бай](http://localhost:3042/record.html#bedtime) each have their own section. They are
+saved a little higher than spoken, like all phrases of the monsters (`HIGHER` in `record.js`).
 Reload the local game after recording. Until you record a line the game keeps
 its usual sound effects and bedtime greetings.
 

@@ -165,17 +165,15 @@ const SCENE_GROUPS = [
   ['tower', 'Игра «Башня»', ['ask', 'block', 'roof', 'ready', 'fall']],
   ['bedtime', 'Игра «Бай-бай»', ['ask', 'warm', 'lamp', 'dark', 'light', 'night', 'morning']],
 ];
-function topicOf(w) {
-  const [folder, file] = w.path.split('/');
-  return folder === 'scenes' ? file.split('_')[1] : folder;
-}
+const folderOf = (w) => w.path.split('/')[0];
+const topicOf = (w) => (folderOf(w) === 'scenes' ? w.path.split('/')[1].split('_')[1] : folderOf(w));
 
 const GROUPS = [
   ['fruits', 'Фрукты'], ['food', 'Еда'], ['toys', 'Игрушки'], ['transport', 'Транспорт'], ['weather', 'Погода'],
   ['emotions', 'Эмоции'], ['colors', 'Цвета'], ['shapes', 'Фигуры'], ['numbers', 'Цифры'],
   ['letters', 'Буквы', 'название буквы'],
   ['ui', 'Названия игр', 'это игра говорит в меню'],
-  ...SCENE_GROUPS.map(([id, title]) => [id, title]),
+  ...SCENE_GROUPS.map(([id, title]) => [id, title, 'голос сам станет повыше, как у монстрика']),
   ['monsters', 'Фразы монстриков', 'говори весело: голос сам станет повыше, как у монстрика'],
   ['reactions', 'Реакции монстриков и зверят', 'голос сам станет повыше'],
   ['friends', 'Монстрики, модница и зеркальце', 'голос сам станет повыше'],
@@ -184,7 +182,7 @@ const GROUPS = [
 ];
 const $screen = document; // critters.js: the faces here watch the pointer too
 const findItem = (topic, key) => (DATA.topics[topic] || DATA[topic]).find((i) => i.key === key); // in the game it comes from app.js
-const HIGHER = ['monsters', 'reactions', 'friends', 'find'];
+const HIGHER = ['monsters', 'reactions', 'friends', 'find', 'scenes']; // folders: these are saved in the monster's voice
 const SHAPES = { circle: '●', square: '■', triangle: '▲', star: '★', heart: '♥', oval: '⬬', rectangle: '▬', diamond: '◆' }; // drawn as text
 
 let words = [];  // { path, say, done, topic, title, hint, before }
@@ -367,7 +365,7 @@ async function took({ samples, noise, trouble }) {
   last = at;
   let blob;
   try {
-    blob = wavBlob(await polish(trimWord(samples, rate, noise), rate, HIGHER.includes(w.topic) ? MONSTER_SPEED : 1));
+    blob = wavBlob(await polish(trimWord(samples, rate, noise), rate, HIGHER.includes(folderOf(w)) ? MONSTER_SPEED : 1));
     await save(w, blob);
   } catch (e) {
     console.error(e);
@@ -452,7 +450,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 $('play').onclick = () => { const w = word(); if (run) stop(); listen(w); };
 $('drop').onclick = async () => {
   const w = word(); stop();
-  if (!confirm(`Удалить запись «${w.say}»? Игра снова скажет это слово прежним голосом.`)) return;
+  if (!confirm(`Удалить запись «${w.say}»? ${folderOf(w) === 'scenes' ? 'Без неё игра здесь промолчит.' : 'Игра снова скажет это слово прежним голосом.'}`)) return;
   try {
     const old = await fetch(recording(w)).then((r) => (r.ok ? r.blob() : null));
     await server('DELETE', w); w.before = old; say('Запись удалена');

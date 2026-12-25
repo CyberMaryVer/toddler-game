@@ -349,8 +349,12 @@ function hidePlace(h) {                              // -> nodes for one tile
   return nodes;
 }
 /* ---------- shared: one finger per thing, many things at once ---------- */
-function dragOrTap(node, h) { // h = { start(e) -> false to refuse, move(dx, dy, e) -> 'done' when caught, end(tap, e) }
-  let id = null, x0 = 0, y0 = 0, far = 0;
+/* newest: for a node as big as the screen. A new finger takes over from one that only rests there (the hand that holds
+   the phone), and from any finger when newest() says that its work is done. Two hands drumming in turn are not resting. */
+const RESTING = 600; // ms
+function dragOrTap(node, h) { // h = { start(e) -> false to refuse, move(dx, dy, e) -> 'done' when caught, end(tap, e), newest }
+  let id = null, x0 = 0, y0 = 0, far = 0, since = 0;
+  const resting = () => far < TAP_MOVE && Date.now() - since > RESTING;
   const ENDS = ['pointerup', 'pointercancel'];
   const free = () => { id = null; ENDS.forEach((n) => document.removeEventListener(n, up)); };
   const up = (e) => {
@@ -359,9 +363,9 @@ function dragOrTap(node, h) { // h = { start(e) -> false to refuse, move(dx, dy,
     if (node.isConnected) h.end(e.type === 'pointerup' && far < TAP_MOVE, e);
   };
   node.addEventListener('pointerdown', (e) => {
-    if (id !== null || Date.now() < inputFreezeUntil || h.start(e) === false) return;
+    if ((id !== null && !(h.newest && (h.newest() || resting()))) || Date.now() < inputFreezeUntil || h.start(e) === false) return;
     e.preventDefault();
-    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; far = 0;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; far = 0; since = Date.now();
     ENDS.forEach((n) => document.addEventListener(n, up)); // on the document: a node that is moved meanwhile loses its finger
     try { node.setPointerCapture(id); } catch (err) { /* synthetic */ }
   });

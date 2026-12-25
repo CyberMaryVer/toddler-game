@@ -93,13 +93,17 @@ const { renderRain, renderTower, renderBedtime } = (() => {
     const prefix = `assets/scenes/ru_${name}_`;
     const lines = state.lang === 'ru' ? [...ownVoice.keys()].filter((key) => key.startsWith(prefix)) : [];
     warmVoices([...sounds, ...lines]);
-    const prompted = new Set();
+    const asked = {};
     let H = 480,
       busy = false,
+      finale = false,
       start = null,
       speech = null,
       speakAfter = 0,
-      pending = null;
+      pending = null,
+      holding = null;
+    const locked = () => busy || finale;
+    const talking = () => performance.now() < speakAfter || voiceBusy();
     const part = (id) => svg.querySelector('[data-part="' + id + '"]');
     const boing = (id) => animate(part(id), ['scale(.92,1.04)', 'scale(1.08,.92)', 'scale(.98,1.03)', 'scale(1)'], 425);
     // playVoice stops the previous clip. Let the effect finish first, but
@@ -120,6 +124,22 @@ const { renderRain, renderTower, renderBedtime } = (() => {
         else fallback();
       }, Math.max(0, speakAfter - performance.now()));
     }
+    function invite(id) {
+      asked[id] = (asked[id] || 0) + 1;
+      if (asked[id] <= 3) speakLine(id); // three times is enough
+    }
+    // The finished picture stays until its phrase has been heard. Taps
+    // meanwhile only make it hop, or a child who keeps tapping never sees it.
+    function enjoy() {
+      finale = true;
+      start = null;
+      afterVoice(stage, 2400, 5000, () => { finale = false; });
+    }
+    // Something that happens under a finger that stays; hold() forgets it.
+    function hold(ms, then) {
+      clearTimeout(holding);
+      if (then) holding = setTimeout(() => { if (stage.isConnected && start) then(); }, ms);
+    }
     function pause(ms, then) {
       busy = true;
       pending = setTimeout(() => {
@@ -132,6 +152,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
       if (reduced() || !svg.animate) return;
       const bits = document.createElementNS(svg.namespaceURI, 'g');
       bits.setAttribute('transform', `translate(${x} ${y})`);
+      bits.setAttribute('class', 'burst');
       bits.innerHTML = all(10, (i) =>
         group(
           hearts
@@ -163,7 +184,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
       button.setAttribute('aria-label', text);
       button.style.cssText = `left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%`;
       button.onclick = (ev) => {
-        if (ev.detail || busy || start || Date.now() < inputFreezeUntil) return;
+        if (ev.detail || locked() || start || Date.now() < inputFreezeUntil) return;
         const pt = { x: x + w / 2, y: y + h / 2, id };
         game.tap(pt, pt);
       };
@@ -172,8 +193,10 @@ const { renderRain, renderTower, renderBedtime } = (() => {
     function draw() {
       const key = document.activeElement?.dataset.key;
       targets.replaceChildren();
+      const flying = svg.querySelectorAll('.burst');
       svg.innerHTML = game.draw(H);
-      if (key !== undefined) (targets.querySelector('[data-key="' + key + '"]') || targets.firstChild)?.focus({ preventScroll: true });
+      svg.append(...flying);
+      if (key !== undefined) (targets.querySelector('[data-key="' + key + '"]') || targets.querySelector(':not([data-key="tower"])') || targets.firstChild)?.focus({ preventScroll: true });
     }
     function point(ev) {
       const r = svg.getBoundingClientRect();
@@ -187,48 +210,68 @@ const { renderRain, renderTower, renderBedtime } = (() => {
       pause,
       burst,
       target,
+      enjoy,
+      hold,
+      talking,
       say: (id, ru, en, fallback) => {
         live.textContent = label(ru, en);
         speakLine(id, fallback);
       },
     });
     dragOrTap(stage, {
+      newest: () => !start,
       start(ev) {
-        if (busy || ev.button !== 0) return false;
+        if (ev.button !== 0) return false;
+        hold();
+        if (start && !locked()) draw(); // the resting finger may have shifted something
+        // the wave that invites the child would hold the thing back from the finger
+        stage.querySelectorAll('.nudge').forEach((n) => n.classList.remove('nudge'));
         start = point(ev);
         start.id = game.pick(start);
+        start.late = locked(); // too early for a tap, but a drag may go on once the scene is ready
+        if (finale) {
+          burst(start.x, start.y, name === 'bedtime');
+          boing(game.hint());
+        }
       },
       move(dx, dy, ev) {
-        if (start) game.move?.(start, point(ev));
+        if (!start || locked() || (start.late && Math.hypot(dx, dy) < TAP_MOVE)) return;
+        start.late = false;
+        if (game.move(start, point(ev)) !== 'done') return;
+        start = null;
+        return 'done';
       },
       end(tap, ev) {
-        if (!start) return;
         const from = start;
         start = null;
+        hold();
+        if (!from || locked() || (tap && from.late)) return;
+        from.tap = tap;
         if (ev.type === 'pointercancel') draw();
         else game.tap(from, point(ev));
       },
     });
     idleHint = () => {
-      if (busy || start) return null;
+      if (locked() || start) return null;
       const prompt = game.prompt();
-      if (prompt && !prompted.has(prompt)) {
-        prompted.add(prompt);
-        speakLine(prompt);
-      }
+      if (prompt && !voiceBusy()) invite(prompt);
       return reduced() ? null : part(game.hint());
     };
     leaveScreen = () => {
       clearTimeout(pending);
       clearTimeout(speech);
+      clearTimeout(holding);
     };
     relayout = () => {
       start = null;
+      hold();
       H = Math.max(480, Math.round((W * stage.clientHeight) / stage.clientWidth));
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       draw();
     };
     relayout();
+    // the voice that says the name of the game finishes first; a child who plays already needs no invitation
+    afterVoice(stage, 700, 3000, () => { if (!speakAfter && !start && game.prompt()) invite(game.prompt()); });
   }
 
   /* Цветы */
@@ -294,30 +337,47 @@ const { renderRain, renderTower, renderBedtime } = (() => {
       face(0, -18, 1.41, 'open', 28)
     );
   }
-  function rainbow() {
+  function rainbow(legs) { // legs: down to the hills, which are lower on a tall screen
     return ['#ff7085', '#ffb33d', '#ffdf49', '#6ad495', '#65bfff', '#b38bf7']
       .map((c, i) => {
         const r = 309 - i * 18;
-        return l('M' + (360 - r) + ' 348 a' + r + ' ' + r + ' 0 0 1 ' + 2 * r + ' 0', c, 19);
+        return l(`M${360 - r} ${348 + legs} v${-legs} a${r} ${r} 0 0 1 ${2 * r} 0 v${legs}`, c, 19);
       })
       .join('');
   }
   const grass = (x, y, k = 1, c = '#59af42') => put(x, y, l('M-12 -11 L-4 0 M2 -2 L7 -21 M10 1 L19 -8', c, 5), k);
   function renderRain() {
-    startScene('rain', 'linear-gradient(#83d9ff,#edfaff)', ({ part, draw, boing, sound, pause, burst, target, say }) => {
+    startScene('rain', 'linear-gradient(#83d9ff,#edfaff)', ({ part, draw, boing, sound, pause, burst, target, enjoy, hold, say }) => {
       const flowers = [true, false, false];
-      let cloudX = 360,
+      let cloudX = 166, // above the open flower: it must not rain on a bud that stays shut
         lift = 0,
-        ground = 0;
+        ground = 0,
+        split = 0;
       const done = () => flowers.every(Boolean);
-      const pick = (q) => Math.min(2, Math.floor(q.x / 240));
+      const column = (x) => Math.min(2, Math.floor(x / 240));
       const cloudAt = (x) => clamp(x, 166, 554);
+      // The cloud keeps to the finger that took it, and comes to a finger beside it.
+      const held = (from, q) => {
+        if (from.cloudX === undefined) from.cloudX = cloudX;
+        return cloudAt(from.id === 'cloud' ? from.cloudX + q.x - from.x : q.x);
+      };
+      function bloom(i) {
+        flowers[i] = true;
+        draw();
+        boing('plant' + i);
+        burst(gardenX[i], ground + 302 - lift);
+        if (done()) {
+          animate(part('bow'), ['translateY(260px)', 'translateY(0)'], 670);
+          say('rainbow', 'Все цветы раскрылись! Радуга!', 'All three flowers bloomed! A rainbow!');
+          enjoy();
+        } else say('bloom', 'Цветок распустился!', 'A flower bloomed!');
+      }
       return {
         draw(H) {
           ground = H - 480;
           lift = ground * 0.22;
           const cy = 116 + ground * 0.29;
-          const split = cy + 84 + ground * 0.2;
+          split = cy + 84 + ground * 0.2;
           const won = done();
           if (won) target('again', label('Посадить новые цветы', 'Plant new flowers'), 0, 0, W, H);
           else {
@@ -326,7 +386,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             names.forEach((name, i) => target(i, name, i * 240, split, 240, H - split));
           }
           const sky =
-            (won ? put(0, ground * 0.79, tag('bow', rainbow())) : '') +
+            (won ? put(0, ground * 0.79, tag('bow', rainbow(ground * 0.21))) : '') +
             (won && ground < 360
               ? ''
               : put(
@@ -368,9 +428,9 @@ const { renderRain, renderTower, renderBedtime } = (() => {
           );
           const drops = all(ground > 260 ? 9 : 5, (i) =>
             put(
-              -100 + ((i * 50) % 250),
-              80 + (i % 2) * 20,
-              motion('rain', p('M0 -17 C-6 -6 -20 7 -8 16 Q0 22 8 16 C20 7 6 -6 0 -17Z', '#40aef9', '#2589d7', 3), -0.32 * i),
+              -108 + ((i * 0.618) % 1) * 216,
+              80 + (i % 3) * 24,
+              motion('rain', p('M0 -17 C-6 -6 -20 7 -8 16 Q0 22 8 16 C20 7 6 -6 0 -17Z', '#40aef9', '#2589d7', 3), -1.4 * ((i * 0.382 + (i % 2) * 0.5) % 1)),
               0.9,
             ),
           );
@@ -384,13 +444,31 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             sky + visitor + cloud + meadow + (won ? motion('shine', twinkle(59, cy + 24, 19) + twinkle(544, cy + 36, 11) + twinkle(202, cy + 91, 18)) : '')
           );
         },
-        pick,
+        pick: (q) => (q.y < split && Math.abs(q.x - cloudX) < 165 ? 'cloud' : column(q.x)),
         move(from, q) {
-          if (!done()) part('cloud').setAttribute('transform', `translate(${cloudAt(q.x) - cloudX} 0)`);
+          if (done()) return;
+          const x = (from.now = held(from, q));
+          part('cloud').setAttribute('transform', `translate(${x - cloudX} 0)`);
+          // Rain that stays above a bud opens it, the finger need not let go.
+          // A trembling finger must not lose it at the edge.
+          const over = gardenX.findIndex((at, i) => !flowers[i] && Math.abs(x - cloudAt(at)) < (i === from.over ? 85 : 60));
+          if (over === from.over) return;
+          from.over = over;
+          hold();
+          if (over < 0) return;
+          if (!(performance.now() < from.wet)) {
+            sound(0, 410);
+            from.wet = performance.now() + 410;
+          }
+          hold(430, () => {
+            from.watered = true;
+            cloudX = from.now;
+            bloom(over);
+          });
         },
         tap(from, q) {
-          sound(0, 410);
           if (done()) {
+            sound(0, 410);
             flowers.fill(false);
             cloudX = 360;
             draw();
@@ -398,25 +476,22 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             say('buds', 'Три бутона на полянке!', 'Three new buds');
             return;
           }
-          let i = pick(q);
+          const x = held(from, q);
+          let i = column(x);
+          if (flowers[i] && from.watered) {
+            cloudX = x;
+            draw();
+            return;
+          }
           // A tap on an open flower waters another bud.
           if (flowers[i]) i = flowers.findIndex((v) => !v);
-          const offset = part('cloud').hasAttribute('transform') ? cloudAt(q.x) : cloudX;
+          sound(0, 410);
+          const offset = part('cloud').hasAttribute('transform') ? x : cloudX;
           cloudX = cloudAt(gardenX[i]);
           draw();
           animate(part('cloud'), [`translateX(${offset - cloudX}px)`, 'translateX(0)'], 240);
           boing('puff');
-          pause(reduced() ? 80 : 410, () => {
-            flowers[i] = true;
-            draw();
-            boing('plant' + i);
-            burst(gardenX[i], ground + 302 - lift);
-            if (done()) {
-              animate(part('bow'), ['translateY(260px)', 'translateY(0)'], 670);
-              say('rainbow', 'Все цветы раскрылись! Радуга!', 'All three flowers bloomed! A rainbow!');
-              pause(650);
-            } else say('bloom', 'Цветок распустился!', 'A flower bloomed!');
-          });
+          pause(reduced() ? 80 : 410, () => bloom(i));
         },
         prompt: () => (done() ? null : 'ask'),
         hint: () => (done() ? 'bow' : 'puff'),
@@ -474,9 +549,11 @@ const { renderRain, renderTower, renderBedtime } = (() => {
   }
 
   function renderTower() {
-    startScene('tower', 'linear-gradient(#ffd5a7,#fff3d4)', ({ part, draw, sound, pause, burst, target, say }) => {
+    startScene('tower', 'linear-gradient(#ffd5a7,#fff3d4)', ({ part, draw, sound, pause, burst, target, enjoy, say }) => {
       const stack = [0, 1],
         roof = 4;
+      // The place of each loose piece on the floor. It keeps it until it is stacked.
+      const place = [null, null, 0, 1, 2];
       const names = [
         label('Фиолетовый кубик', 'Purple block'),
         label('Голубой кубик', 'Blue block'),
@@ -507,10 +584,13 @@ const { renderRain, renderTower, renderBedtime } = (() => {
               [590, H - 223],
               [360, H - 88],
             ];
-        let next = 0;
+        // On a wide screen the last place is where the tower stands.
+        const usable = tall || !stack.length ? 5 : 4;
+        bricks.forEach((_, i) => { if (stacked(i) || place[i] >= usable) place[i] = null; });
         spots = bricks.map((_, i) => {
           if (!stacked(i)) {
-            const [x, y] = floor[next++];
+            if (place[i] === null) place[i] = floor.findIndex((_, j) => !place.includes(j));
+            const [x, y] = floor[place[i]];
             return { x, y, k: 1 };
           }
           return { x: 360, y: base - scale * (82 * stack.indexOf(i) + (i === roof ? 3 : 0)), k: scale };
@@ -529,8 +609,31 @@ const { renderRain, renderTower, renderBedtime } = (() => {
         if (height >= 830 && !stacked(roof) && q.y < base - (82 * stack.length - 38) * scale && Math.abs(q.x - 360) < 112 * scale) {
           return q.y < base - 287 * scale ? roof : spots.findIndex((_, i) => !stacked(i));
         }
-        const distance = ({ x, y }) => Math.hypot(x - q.x, y - q.y);
-        return spots.reduce((best, spot, i) => (distance(spot) < distance(spots[best]) ? i : best), 0);
+        // Only a touch on the tower itself is meant for the tower. Anywhere
+        // else the nearest loose piece answers, while there is one.
+        const n = stack.length;
+        const onTower = n === 5 || (n > 0 && Math.abs(q.x - 360) < 113 * scale && q.y > spots[stack[n - 1]].y - 64 * scale && q.y < base + 45 * scale);
+        const distance = (i) => Math.hypot(spots[i].x - q.x, spots[i].y - q.y);
+        return [0, 1, 2, 3, 4].filter((i) => stacked(i) === onTower).reduce((best, i) => (distance(i) < distance(best) ? i : best));
+      }
+      function fly(before, ms, lift) {
+        spots.forEach(({ x, y, k }, j) => {
+          const dx = before[j].x - x,
+            dy = before[j].y - y;
+          if (!dx && !dy) return;
+          const mid = Math.max(60 - y, Math.min(dy, 0) - lift);
+          animate(
+            part('b' + j),
+            [
+              `translate(${dx}px,${dy}px) scale(${before[j].k / k})`,
+              `translate(${dx * 0.55}px,${mid}px) rotate(${dx > 0 ? -13 : 13}deg)`,
+              'translateY(2px) scale(1.05,.93)',
+              'translateY(-7px)',
+              'translateY(0)',
+            ],
+            ms,
+          );
+        });
       }
       return {
         pick,
@@ -545,6 +648,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
           }
           return (
             room(H, base) +
+            (H < 830 ? all(2, (j) => box(15 + j * 460, H - 181, 230, 15, 7, '#e79a63', '#b5684a', 4)) : '') + // shelves
             outline() +
             (full
               ? put(
@@ -567,14 +671,42 @@ const { renderRain, renderTower, renderBedtime } = (() => {
         },
         move(from, q) {
           const i = from.id;
-          if (stacked(i)) return;
+          // The top piece can be taken off again. Pulled lower down, the tower falls at once.
+          if (stacked(i) && i !== stack[stack.length - 1]) {
+            this.tap(from, q);
+            return 'done';
+          }
           const b = part('b' + i);
-          b.ownerSVGElement.append(b.parentNode);
-          b.setAttribute('transform', `translate(${q.x - from.x} ${q.y - from.y})`);
+          if (!from.shift) {
+            b.getAnimations().forEach((a) => a.cancel());
+            b.ownerSVGElement.append(b.parentNode);
+            // A piece called from beside it, or by its outline, comes to the finger.
+            const { x, y, k } = spots[i];
+            const onIt = Math.abs(from.x - x) < 112 * k && Math.abs(from.y - y) < 65 * k;
+            from.shift = onIt ? { x: from.x, y: from.y } : { x, y };
+          }
+          const dx = q.x - from.shift.x,
+            dy = q.y - from.shift.y;
+          b.setAttribute('transform', `translate(${dx} ${dy})`);
         },
         tap(from, q) {
           const i = from.id === 'tower' ? stack[0] : from.id;
           const before = spots;
+          if (from.shift) {
+            before[i].x += q.x - from.shift.x;
+            before[i].y += q.y - from.shift.y;
+          }
+          if (stacked(i) && from.shift && !from.tap) {
+            sound(0, 210);
+            if (Math.hypot(q.x - from.shift.x, q.y - from.shift.y) > 60) {
+              stack.pop();
+              say('off', 'Кубик на полу', 'Off the tower');
+            }
+            draw();
+            fly(before, 490, 55);
+            pause(reduced() ? 90 : 300);
+            return;
+          }
           const fall = stacked(i);
           if (fall) {
             sound(1, 680);
@@ -582,10 +714,6 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             say('fall', 'Бух! Кубики разлетелись!', 'Down come the blocks!');
           } else {
             sound(0, 210);
-            if (part('b' + i).hasAttribute('transform')) {
-              before[i].x += q.x - from.x;
-              before[i].y += q.y - from.y;
-            }
             // The roof is always welcome. Further blocks slip underneath it.
             if (stacked(roof)) stack.splice(stack.length - 1, 0, i);
             else stack.push(i);
@@ -594,25 +722,12 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             else say('block', 'Кубик на месте!', 'In place!');
           }
           draw();
-          spots.forEach(({ x, y, k }, j) => {
-            const dx = before[j].x - x,
-              dy = before[j].y - y;
-            if (!dx && !dy) return;
-            const mid = Math.max(60 - y, Math.min(dy, 0) - (fall ? 22 : 55));
-            animate(
-              part('b' + j),
-              [
-                `translate(${dx}px,${dy}px) scale(${before[j].k / k})`,
-                `translate(${dx * 0.55}px,${mid}px) rotate(${dx > 0 ? -13 : 13}deg)`,
-                'translateY(2px) scale(1.05,.93)',
-                'translateY(-7px)',
-                'translateY(0)',
-              ],
-              fall ? 620 : 490,
-            );
-          });
+          fly(before, fall ? 620 : 490, fall ? 22 : 55);
           if (fall) burst(360, height - 118);
-          else if (stack.length === 5) burst(360, spots[roof].y + 30, true);
+          else if (stack.length === 5) {
+            burst(360, spots[roof].y + 30, true);
+            enjoy();
+          }
           pause(reduced() ? 90 : fall ? 480 : 300);
         },
         prompt: () => (stack.length === 5 ? null : 'ask'),
@@ -681,20 +796,24 @@ const { renderRain, renderTower, renderBedtime } = (() => {
   }
   function renderBedtime() {
     warmVoices(friendVoices(['night', 'hello']));
-    startScene('bedtime', 'linear-gradient(#443787,#9782e4)', ({ part, draw, boing, sound, pause, burst, target, say }) => {
+    startScene('bedtime', 'linear-gradient(#443787,#9782e4)', ({ part, draw, boing, sound, pause, burst, target, enjoy, talking, say }) => {
       let up = false,
         on = true,
         bedY = 0,
         k = 1,
+        lampX = 0,
         lampY = 0;
       const asleep = () => up && !on;
-      const pick = (q) => (q.x >= 470 && q.y >= lampY - 170 ? 'lamp' : 'bed');
+      const pick = (q) => (q.x >= lampX && q.y >= lampY - 170 ? 'lamp' : 'bed');
+      const travel = { duvet: 86, hands: 75 }; // how far each goes when the monster is tucked in
+      const pulled = (id, share) => (share * travel[id]).toFixed(1);
       return {
         pick,
         draw(H) {
           const extra = H - 480;
           k = 1 + Math.min(0.54, extra * 0.00083);
           bedY = H - 480 * k;
+          lampX = 495 + (k - 1) * 66; // to the right of the paw, which grows with the bed
           lampY = H - 150;
           const falling = asleep();
           target(
@@ -702,10 +821,10 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             falling ? label('Разбудить монстрика', 'Wake up') : up ? label('Погладить монстрика', 'Pat the monster') : label('Укрыть монстрика', 'Tuck in'),
             0,
             0,
-            470,
+            lampX,
             H,
           );
-          target('lamp', on ? label('Погасить ночник', 'Turn the light off') : label('Включить ночник', 'Turn the light on'), 470, lampY - 170, 250, 320);
+          target('lamp', on ? label('Погасить ночник', 'Turn the light off') : label('Включить ночник', 'Turn the light on'), lampX, lampY - 170, 720 - lampX, 320);
           const mobile = (x, y, size, c, edge) => l(`M${x} 0 V${y}`, '#c5c7ff', 4) + put(x, y, motion('move', star(0, 0, size * k, c, edge), -x * 0.004));
           const sky =
             light('glow', '#fff58a') +
@@ -714,7 +833,7 @@ const { renderRain, renderTower, renderBedtime } = (() => {
             all(23 + Math.floor(extra / 28), (i) =>
               put(
                 (42 + i * 157) % 708,
-                22 + ((i * 63) % (242 + extra * 0.8)),
+                22 + ((i * 0.618) % 1) * (242 + extra * 0.8),
                 motion('shine', i % 4 === 0 ? star(0, 0, 22, '#ffffb6') : twinkle(0, 0, 6 + (i % 6), '#efdeff'), -i * 0.23),
               ),
             ) +
@@ -767,31 +886,68 @@ const { renderRain, renderTower, renderBedtime } = (() => {
               : '')
           );
         },
+        // The blanket goes up and down with the finger that took it.
+        move(from, q) {
+          if (from.id !== 'bed' || from.y < bedY + ((up ? 294 : 380) - 60) * k) return;
+          const share = clamp((q.y - from.y) / k / travel.duvet, up ? 0 : -1, up ? 1 : 0);
+          for (const id in travel) {
+            if (from.share === undefined) part(id).getAnimations().forEach((a) => a.cancel());
+            part(id).setAttribute('transform', `translate(0 ${pulled(id, share)})`);
+          }
+          from.share = share;
+        },
         tap(from, q) {
           const lamp = from.id === 'lamp',
             waking = asleep(),
-            prev = up;
+            prev = up,
+            share = from.share || 0;
+          // from where it was let go to where it belongs now
+          const glide = () => {
+            const way = share + (up ? 1 : 0) - (prev ? 1 : 0);
+            if (way) for (const id in travel) animate(part(id), [`translateY(${pulled(id, way)}px)`, 'translateY(0)'], 530);
+          };
+          const still = Math.abs(share) < (up ? 0.4 : 0.2);
+          const stroke = still && Math.abs(q.x - from.x) > Math.abs(q.y - from.y); // across the blanket: as good as a tap
+          if (from.share !== undefined && !from.tap && !stroke) {
+            if (still) { // hardly moved, or pulled where it cannot go
+              draw();
+              glide();
+              if (!share) boing('duvet');
+              return;
+            }
+            if (up && !waking) {
+              up = false;
+              draw();
+              glide();
+              sound(0, 430);
+              say('ask', 'Укроем монстрика?', 'Shall we tuck the monster in?');
+              pause(310);
+              return;
+            }
+          }
           if (waking) {
             on = true;
             up = false;
           } else if (lamp) on = !on;
           else up = true;
           draw();
-          if (prev !== up)
-            for (const id of ['duvet', 'hands']) {
-              animate(part(id), [`translateY(${up ? 86 : -86}px)`, 'translateY(0)'], 530);
-            }
+          glide();
           if (lamp || waking) boing('lamp');
           if (!lamp && prev && !waking) {
             burst(218 * k, bedY + 200 * k, true);
             boing('friend');
             boing('lamp');
+            if (talking()) { // let the phrase finish
+              pause(310);
+              return;
+            }
           }
           sound(lamp || waking ? 1 : 0, asleep() || waking ? 480 : lamp ? 300 : 430);
           if (asleep() || waking) {
             const line = waking ? 'hello' : 'night';
             say(waking ? 'morning' : 'night', waking ? 'Доброе утро!' : 'Спокойной ночи!', waking ? 'Good morning!' : 'Good night!',
               () => sayFriend(line, CHAT[line]));
+            if (!waking) enjoy();
             pause(480);
           } else {
             if (!on) say('dark', 'Ночник погас.', 'The light is off');

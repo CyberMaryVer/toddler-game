@@ -5,7 +5,7 @@
      use, so anything the child has opened once works offline afterwards.
    On every release set V to the same number as ?v= in index.html: it drops the
    old cache and precaches the new code, so even a first visit works offline. */
-const V = '28';
+const V = '29';
 const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (event) => {
 
   // the lists of pictures and of recorded words change after every save — network-first
   const { pathname } = new URL(req.url);
-  if (pathname.endsWith('/assets/manifest.json') || pathname === '/words') {
+  if (pathname.endsWith('/assets/manifest.json') || pathname.endsWith('/words')) {
     event.respondWith(
       fetch(req)
         .then((res) => {

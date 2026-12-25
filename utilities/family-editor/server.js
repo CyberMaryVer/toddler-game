@@ -93,7 +93,7 @@ function wordList() {
 }
 
 const deployed = EDITOR_ENABLED ? null : wordList(); // nothing changes there until the next deploy
-app.get('/words', (req, res) => {
+app.get(['/words', '/toddler-game/words'], (req, res) => {
   res.set('Cache-Control', 'no-store').json(deployed || wordList());
 });
 
