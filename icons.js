@@ -59,6 +59,23 @@ const ICONS = (() => {
 
   return {
     /* ---------- games ---------- */
+    rain: () => G('translate(25 -4) scale(.75)', ICONS.s_rain())
+      + L('M100 151 V189', dk(GREEN), 8)
+      + P('M100 188 Q62 191 61 158 Q86 159 100 188 M100 188 Q138 191 139 158 Q114 159 100 188', GREEN, 4)
+      + [...Array(7).keys()].map((i) => G(`rotate(${i * 360 / 7} 100 138)`, E(100, 113, 14, 20, PINK, 4))).join('')
+      + C(100, 138, 27, YELLOW, 4) + face(100, 133, 9),
+
+    tower: () => P('M44 61 L93 14 Q100 6 107 14 L156 61 Q160 69 150 69 H50 Q40 69 44 61Z', RED)
+      + R(46, 69, 108, 59, 12, YELLOW) + face(100, 93, 12)
+      + R(43, 128, 114, 60, 12, BLUE) + face(100, 150, 12, 1)
+      + soft(star(24, 95, 13, 8, 5), PURPLE, 3) + soft(star(174, 51, 13, 8, 5), GREEN, 3),
+
+    bedtime: () => P('M43 72 Q27 51 33 24 Q65 37 77 68 M127 62 Q138 34 155 29 Q167 62 149 82', '#ffecad', 5, dk(PURPLE))
+      + E(96, 107, 77, 68, PURPLE, 6) + cheeks(96, 100, 51) + smile(64, 87, 12) + smile(128, 87, 12) + smile(96, 108, 8, 5)
+      + R(10, 132, 180, 56, 16, BLUE) + R(9, 130, 182, 20, 10, '#88dfff', 5, dk(BLUE))
+      + [45, 100, 155].map((x) => P(star(x, 168, 12, 7, 5), YELLOW, 2, YELLOW)).join('')
+      + P('M179 12 Q164 43 192 51 Q173 64 158 47 Q145 23 179 12Z', YELLOW, 4),
+
     /* the hole of A is its nose; B keeps its upper hole, the face lives in the lower bowl, as on the Russian letter */
     letters: (lang) => {
       const en = lang === 'en', a = en ? RED : PURPLE, b = en ? BLUE : ORANGE, hole = '<path fill-rule="evenodd"';

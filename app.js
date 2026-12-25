@@ -44,6 +44,9 @@ const T = {
     chat:      { ru: 'Поболтаем!', en: "Let's chat!", icon: () => chatIcon(),             tint: '#c4f0b5' },
     teeth:     { ru: 'Чистим зубки', en: 'Brush teeth', icon: () => teethIcon(),          tint: '#ffc9dd' },
     rides:     { ru: 'Поехали!',  en: "Let's go!", icon: () => rideIcon(),             tint: '#a9dcff' },
+    rain:      { ru: 'Дождик',    en: 'Rain',     tint: '#a4e4ff' },
+    tower:     { ru: 'Башня',     en: 'Tower',    tint: '#ffe2ac' },
+    bedtime:   { ru: 'Бай-бай',   en: 'Bedtime',  tint: '#c9c3ff' },
     yum:       { ru: 'Ням-ням',   en: 'Yum-yum',   icon: () => monsterSVG(YUM_MONSTER),   tint: '#b6ecff' },
   },
 };
@@ -51,9 +54,9 @@ const T = {
 /* the home screen is split into picture tabs, so every choice fits on one screen */
 const WORLDS = [
   { id: 'monsters', ru: 'Монстрики', en: 'Monsters', icon: () => monsterSVG(CHOIR_MONSTER), tint: '#cdbcff',
-    games: ['maker', 'choir', 'yum', 'chat', 'teeth'] },
+    games: ['maker', 'choir', 'yum', 'chat', 'teeth', 'bedtime'] },
   { id: 'play',  ru: 'Играть',   en: 'Play', tint: '#ffb3cd',
-    games: ['peekaboo', 'bubbles', 'feeding', 'rides', 'find', 'puzzle'] },
+    games: ['peekaboo', 'bubbles', 'feeding', 'rides', 'find', 'puzzle', 'rain', 'tower'] },
   { id: 'art',   ru: 'Рисовать', en: 'Draw', tint: '#bdf0a0',
     games: ['coloring', 'pages', 'drawing', 'fashion', 'mirror'] },
   { id: 'words', ru: 'Слова',    en: 'Words', tint: '#ffd394',
@@ -1004,6 +1007,9 @@ const RENDERERS = {
   chat: renderChat,
   teeth: renderTeeth,
   rides: renderRides,
+  rain: renderRain,
+  tower: renderTower,
+  bedtime: renderBedtime,
 };
 for (const topic of Object.keys(DATA.topics)) RENDERERS[topic] = () => renderVocab(topic);
 
@@ -1157,7 +1163,7 @@ if ('serviceWorker' in navigator) {
 const APP_VERSION = (((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/v=(\d+)/) || [])[1] || '';
 
 function allAssetUrls() {
-  const urls = [];
+  const urls = Object.values(SCENE_SOUNDS).flat();
   DATA.lettersEn.forEach((ch) => urls.push(`assets/letters/en/${ch.toLowerCase()}.wav`));
   DATA.lettersRu.forEach((l, i) => urls.push(`assets/letters/ru/${pad2(i + 1)}_${l[1]}.wav`));
   for (let n = 1; n <= 10; n++) urls.push(`assets/numbers/en_${pad2(n)}.wav`, `assets/numbers/ru_${pad2(n)}.wav`);

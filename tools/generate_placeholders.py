@@ -182,6 +182,7 @@ UI_NAMES = [
     ("feeding", "Feed me!", "Покорми!"), ("maker", "My monster", "Мой монстрик"),
     ("choir", "Let's sing!", "Песенки"), ("yum", "Yum yum!", "Ням-ням!"),
     ("chat", "Let's chat!", "Поболтаем!"), ("teeth", "Let's brush teeth!", "Чистим зубки!"), ("rides", "Let's go!", "Поехали!"),
+    ("rain", "Rain", "Дождик"), ("tower", "Tower", "Башня"), ("bedtime", "Bedtime", "Бай-бай"),
     ("world_monsters", "Monsters", "Монстрики"), ("world_play", "Let's play!", "Играть"),
     ("world_art", "Let's draw!", "Рисовать"), ("world_words", "Words", "Слова"),
     ("world_learn", "Let's learn!", "Учиться"),

@@ -1,6 +1,6 @@
 # Игралочка · Playtime
 
-A toddler game (about 2–3 years) with 27 mini-games. No installs, no internet,
+A toddler game (about 2–3 years) with 31 mini-games. No installs, no internet,
 no dependencies — one tap on anything makes it react with sound and animation.
 There are no wrong answers anywhere.
 
@@ -40,6 +40,9 @@ can't leave the game.
 | 🍬 Ням-ням / Yum-yum | the monster asks for a candy of its own colour; any other candy says its colour and gets a funny “not that one” face. Every candy is met with another face, movement and sound (`moods.js`) | EN/RU |
 | 💬 Поболтаем! / Let's chat! | several monsters talk to the child, eighteen phrases, each with a scene of its own: waves, asks how you are (and listens to the answer), brings a ball or a toy, hides behind a bush, holds out a paw for a high five, falls asleep, does a somersault… (`friends.js`) | EN/RU |
 | 🪥 Чистим зубки / Brush teeth | brush a monster's teeth with a finger: spots fade, foam grows, clean teeth sparkle; then carry the glass of water to the mouth (a tap works too), a gargle and a thank you | EN/RU |
+| 🌙 Бай-бай / Bedtime | tuck in the little purple monster and turn off its cat nightlight in either order. It falls asleep and says good night. Tap again to wake it up | EN/RU |
+| 🌦️ Дождик / Rain | tap a bud or slide the cloud over it. When all three flowers bloom a rainbow appears. Tap again to start a new garden | no words needed |
+| 🧱 Башня / Tower | tap or drag blocks to build a tower in any order, even roof first. Tap the tower at any height to send the blocks tumbling | no words needed |
 | 🚪 Ку-ку! / Peekaboo | somebody hides in a gift, a bush, an egg, behind a door: tap — “peekaboo!” — and family, an animal or the child's own monster pops out and speaks. Found friends stay; when all are found they hop and hide again | RU voices / animal sounds |
 | 🫧 Пузырики / Bubbles | the child's monster blows bubbles; pop them (a sliding hand works too), one carries an animal that says its sound and hops away; a tap on empty sky makes a new bubble | animal sounds |
 | 🖍️ Раскраска / Coloring | six pictures; paint spreads from the finger; when every part is coloured the picture comes alive. The sponge wipes, a second tap on it brings the picture back | color names EN/RU |
@@ -61,7 +64,7 @@ remembered.
 
 ## Assets: placeholders → real files
 
-Everything in `assets/` is currently a **placeholder that already works**:
+Missing recordings and pictures have placeholders that already work.
 
 - Placeholder **sounds** are silent — the game detects this and speaks with the
   built-in device voice (Russian and English) instead. So the game is fully
@@ -84,7 +87,8 @@ automatically, one file at a time is fine.
 | `assets/colors/` | `en_<color>.wav`, `ru_<color>.wav` | 20 |
 | `assets/shapes/` | `en_<shape>.wav`, `ru_<shape>.wav` | 16 |
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
-| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 66 |
+| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 72 |
+| `assets/scenes/` | water drops, stacking and tumbling blocks, blanket and light switch (finished sound effects) | 5 |
 | `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says; `…_thanks.wav`, `…_hello.wav` — the fed animal and the painted hand | 18 |
 | `assets/reactions/` | `en_<mood>.wav`, `ru_<mood>.wav` — how the monsters and animals react (“Mmm!”, “Achoo!”). Silent placeholders: until they are recorded, the game makes a wordless sound of its own | 40 |
 | `assets/friends/` | `en_<phrase>.wav`, `ru_<phrase>.wav` — what the monsters say in “Let's chat!” and “Brush teeth”, the girl in “Dress up” and the animals of “Magic mirror” | 74 |
@@ -144,6 +148,7 @@ your real assets are safe.
 - `gifts.js` — the present after a puzzle and everything that can be in it
 - `friends.js` — the talking monsters and the teeth to brush
 - `rides.js` — the plane, the helicopter and the car
+- `scenes.js` — Rain and Tower in Play, Bedtime in Monsters
 - `transport.js` — drawings of the ten kinds of transport for “Find it!”
 - `find.js` — “Find it!”, the fanfare and the fireworks (`fireworks(node)`)
 - `pages.js` — the eight pages of “Pictures” and what each does when it is finished
