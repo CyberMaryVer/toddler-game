@@ -5,7 +5,7 @@
      use, so anything the child has opened once works offline afterwards.
    On every release set V to the same number as ?v= in index.html: it drops the
    old cache and precaches the new code, so even a first visit works offline. */
-const V = '33';
+const V = '35';
 const CACHE = 'igralochka-' + V;
 const SHELL = [
   './',
@@ -27,6 +27,7 @@ const SHELL = [
   './mirror.js?v=' + V,
   './play.js?v=' + V,
   './scenes.js?v=' + V,
+  './newyear.js?v=' + V,
   './winter.js?v=' + V,
   './app.js?v=' + V,
   './manifest.webmanifest',
@@ -83,8 +84,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          // only the game's own page: an error, or another page of the folder, must not wait here for the flight
+          if (res.ok && pathname.replace(/index\.html$/, '') === new URL('./', self.location).pathname) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          }
           return res;
         })
         .catch(() => kept('./index.html').then((r) => r || kept('./')))

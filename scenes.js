@@ -6,6 +6,7 @@ const SCENE_SOUNDS = {
   rain: ['assets/scenes/rain.wav'],
   tower: ['assets/scenes/stack.wav', 'assets/scenes/tumble.wav'],
   bedtime: ['assets/scenes/blanket.wav', 'assets/scenes/switch.wav'],
+  tree: [], // its bells are synthesised, see newyear.js
 };
 
 /* Shared brushes and stage for the New Year games. */
@@ -59,9 +60,12 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
         eye(eyes) +
         (closed
           ? l('M-7 20 Q0 26 7 20', ink, 4)
-          : mood === 'open' || laugh
-            ? p('M-14 16 Q0 19 14 16 C14 39 -14 39 -14 16Z', '#702644', ink, 3.7) + p('M-9 26 Q0 21 9 26 Q1 36 -9 26', '#ff899a')
-            : l('M-10 17 Q0 30 10 17', ink, 4.6)),
+          : group(
+              mood === 'open' || laugh
+                ? p('M-14 16 Q0 19 14 16 C14 39 -14 39 -14 16Z', '#702644', ink, 3.7) + p('M-9 26 Q0 21 9 26 Q1 36 -9 26', '#ff899a')
+                : l('M-10 17 Q0 30 10 17', ink, 4.6),
+              'class="m-mouth"',
+            ) + group(e(0, 27, 12, 14, '#702644', ink, 3.7) + e(0, 34, 7, 4.5, '#ff899a'), 'class="m-sing"')), // the mouth that speaks and sings
       k,
     );
   }
@@ -93,8 +97,10 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
     const sounds = SCENE_SOUNDS[name] || [];
     const prefix = `assets/scenes/ru_${name}_`;
     const lines = state.lang === 'ru' ? [...ownVoice.keys()].filter((key) => key.startsWith(prefix)) : [];
-    warmVoices([...sounds, ...lines]);
+    warmVoices([...sounds, ...lines, ...(name === 'rain' || name === 'tower' ? friendVoices(['proud']) : [])]);
     const asked = {};
+    let show = null, // the fireworks
+      hush = null; // stops the song
     let H = 480,
       busy = false,
       finale = false,
@@ -122,7 +128,11 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
       speech = setTimeout(() => {
         if (!stage.isConnected || document.hidden) return;
         if (recorded) playVoice(src, fallback || (() => {}));
-        else fallback();
+        else {
+          stopAllSound(); // one voice at a time, and the lips must not listen to the clip before
+          fallback();
+        }
+        if (game.mouth) lipsFollow(part(game.mouth));
       }, Math.max(0, speakAfter - performance.now()));
     }
     function invite(id) {
@@ -131,10 +141,72 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
     }
     // The finished picture stays until its phrase has been heard. Taps
     // meanwhile only make it hop, or a child who keeps tapping never sees it.
-    function enjoy() {
+    // With `singers` (parts, the lowest voice first) there is a party: the
+    // phrase, then fireworks and praise, then they sing. A game may bring its
+    // own `party`: open() goes with the first rocket, praise() instead of ours,
+    // songs, beat(n) with every note, noteAt() -> where a note flies up, after().
+    // Without singers: `least` ms, longer if the voice needs it, then after().
+    function enjoy(singers, party = {}) {
       finale = true;
       start = null;
-      afterVoice(stage, 2400, 5000, () => { finale = false; });
+      if (!singers) {
+        afterVoice(stage, party.least || 2400, 5000, () => {
+          finale = false;
+          if (party.after) party.after();
+        });
+        return;
+      }
+      afterVoice(stage, 1100, party.wait || 5000, () => {
+        if (party.open) party.open();
+        sfx.tada();
+        show = fireworks(part(game.hint()), true);
+        later(stage, () => {
+          if (party.praise) party.praise();
+          else sayFriend('proud', CHAT.proud);
+          singers.forEach((id) => lipsFollow(part(id)));
+        }, 400);
+        afterVoice(stage, 2300, 8000, () => sing(singers, party));
+      });
+    }
+    function sing(singers, party) {
+      stopAllSound(); // the mouths no longer follow the voice
+      const song = party.songs ? outOfHat(name + ' song', party.songs) : outOfHat('party', CHOIR_SONGS);
+      let voice = null;
+      const stop = playTune(song, ({ freq }, ms, n) => {
+        // higher notes for those who stand higher
+        const i = Math.floor(((12 * Math.log2(freq / 261)) / (TUNES[song].span || 8)) * singers.length);
+        const who = part(singers[i]);
+        const now = (voice = singNote(freq, CHOIR_VOWELS[singers.length > 1 ? i : n % 6]));
+        blip(freq * 2, freq * 2, Math.min(0.5, ms / 1000), 0.06, 'triangle');
+        who.classList.add('singing');
+        setTimeout(() => {
+          now.stop();
+          who.classList.remove('singing');
+        }, ms * 0.8);
+        animate(who, ['scale(1)', 'scale(1.07,.93)', 'translateY(-14px) scale(.97,1.06)', 'scale(1)'], Math.min(ms, 420));
+        const r = who.getBoundingClientRect(),
+          s = stage.getBoundingClientRect(),
+          note = el('span', 'choir-note', Math.random() < 0.5 ? '♪' : '♫');
+        const y = r.top - s.top - 20,
+          beside = y < 40; // no room above the roof
+        const [nx, ny] = party.noteAt ? party.noteAt(n) : [r.left - s.left + r.width * (beside ? 1 : 0.3 + Math.random() * 0.4), beside ? 60 : y];
+        note.style.cssText = `left:${nx}px;top:${ny}px`;
+        note.style.setProperty('--tilt', Math.round(Math.random() * 60 - 30) + 'px');
+        note.addEventListener('animationend', () => note.remove());
+        stage.append(note);
+        if (party.beat) party.beat(n);
+      }, () => {
+        hush = null;
+        finale = false;
+        start = null; // a finger that slid over the fireworks must not knock it down when it lifts
+        show.fade();
+        if (party.after) party.after();
+        singers.forEach(boing);
+      }, TUNES[song].part || 16);
+      hush = () => {
+        stop();
+        if (voice) voice.stop();
+      };
     }
     // Something that happens under a finger that stays; hold() forgets it.
     function hold(ms, then) {
@@ -197,6 +269,7 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
       const flying = svg.querySelectorAll('.burst');
       svg.innerHTML = game.draw(H);
       svg.append(...flying);
+      if (game.mouth && voiceBusy()) lipsFollow(part(game.mouth)); // the one who speaks has just been drawn anew
       if (key !== undefined) (targets.querySelector('[data-key="' + key + '"]') || targets.querySelector(':not([data-key="tower"])') || targets.firstChild)?.focus({ preventScroll: true });
     }
     function point(ev) {
@@ -229,9 +302,9 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
         stage.querySelectorAll('.nudge').forEach((n) => n.classList.remove('nudge'));
         start = point(ev);
         start.id = game.pick(start);
-        start.late = locked(); // too early for a tap, but a drag may go on once the scene is ready
+        start.late = start.restart = locked(); // too early for a tap, but a drag may go on once the scene is ready
         if (finale) {
-          burst(start.x, start.y, name === 'bedtime');
+          if (!show || !show.burst(ev.clientX, ev.clientY)) burst(start.x, start.y, name === 'bedtime');
           boing(game.hint());
         }
       },
@@ -262,6 +335,8 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
       clearTimeout(pending);
       clearTimeout(speech);
       clearTimeout(holding);
+      if (hush) hush();
+      if (show) show.stop();
     };
     relayout = () => {
       start = null;
@@ -272,7 +347,7 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
     };
     relayout();
     // the voice that says the name of the game finishes first; a child who plays already needs no invitation
-    afterVoice(stage, 700, 3000, () => { if (!speakAfter && !start && game.prompt()) invite(game.prompt()); });
+    afterVoice(stage, 700, 3000, () => { if (!speakAfter && !live.textContent && !start && game.prompt(true)) invite(game.prompt()); });
   }
 
   /* Цветы */
@@ -370,7 +445,7 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
         if (done()) {
           animate(part('bow'), ['translateY(260px)', 'translateY(0)'], 670);
           say('rainbow', 'Все цветы раскрылись! Радуга!', 'All three flowers bloomed! A rainbow!');
-          enjoy();
+          enjoy(['plant0', 'plant1', 'plant2']);
         } else say('bloom', 'Цветок распустился!', 'A flower bloomed!');
       }
       return {
@@ -727,7 +802,7 @@ const { renderRain, renderTower, renderBedtime, SCENE } = (() => {
           if (fall) burst(360, height - 118);
           else if (stack.length === 5) {
             burst(360, spots[roof].y + 30, true);
-            enjoy();
+            enjoy(stack.map((j) => 'b' + j));
           }
           pause(reduced() ? 90 : fall ? 480 : 300);
         },

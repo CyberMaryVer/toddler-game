@@ -1,0 +1,2 @@
+Voice recording (RU): say "А где моя звёздочка?". Hint: "с любопытством: всё висит, не хватает только звезды".
+Format: WAV (PCM 16-bit, 44.1 kHz, mono is fine), about 1 second, no background noise.

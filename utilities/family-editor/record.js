@@ -164,6 +164,7 @@ const SCENE_GROUPS = [
   ['rain', 'Игра «Дождик»', ['ask', 'bloom', 'rainbow', 'buds']],
   ['tower', 'Игра «Башня»', ['ask', 'block', 'roof', 'ready', 'fall']],
   ['bedtime', 'Игра «Бай-бай»', ['ask', 'warm', 'lamp', 'dark', 'light', 'night', 'morning']],
+  ['tree', 'Игра «Наряди ёлку»', ['ask', 'star', 'light']],
   ['window', 'Игра «Окошко»', ['ask', 'deer', 'rabbit', 'fox']],
   ['surprise', 'Игра «Сюрприз!»', ['ask', 'fox', 'rabbit', 'bear', 'all']],
   ['snowman', 'Игра «Снеговик»', ['ask', 'base', 'head', 'ready', 'gift']],
@@ -175,7 +176,7 @@ const GROUPS = [
   ['fruits', 'Фрукты'], ['food', 'Еда'], ['toys', 'Игрушки'], ['transport', 'Транспорт'], ['weather', 'Погода'],
   ['emotions', 'Эмоции'], ['colors', 'Цвета'], ['shapes', 'Фигуры'], ['numbers', 'Цифры'],
   ['letters', 'Буквы', 'название буквы'],
-  ['ui', 'Названия игр', 'это игра говорит в меню'],
+  ['ui', 'Названия игр', 'это игра говорит в меню; названия игр – если включить их в настройках'],
   ...SCENE_GROUPS.map(([id, title]) => [id, title, 'голос сам станет повыше, как у монстрика']),
   ['monsters', 'Фразы монстриков', 'говори весело: голос сам станет повыше, как у монстрика'],
   ['reactions', 'Реакции монстриков и зверят', 'голос сам станет повыше'],
@@ -453,7 +454,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 $('play').onclick = () => { const w = word(); if (run) stop(); listen(w); };
 $('drop').onclick = async () => {
   const w = word(); stop();
-  if (!confirm(`Удалить запись «${w.say}»? ${folderOf(w) === 'scenes' ? 'Без неё игра здесь промолчит.' : 'Игра снова скажет это слово прежним голосом.'}`)) return;
+  if (!confirm(`Удалить запись «${w.say}»? ${['rain', 'tower', 'bedtime'].includes(topicOf(w)) ? 'Без неё игра здесь промолчит.' : 'Игра снова скажет это слово прежним голосом.'}`)) return;
   try {
     const old = await fetch(recording(w)).then((r) => (r.ok ? r.blob() : null));
     await server('DELETE', w); w.before = old; say('Запись удалена');

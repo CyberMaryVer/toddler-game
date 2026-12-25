@@ -33,54 +33,41 @@ function boxSVG({ paper, ribbon, print }) {
 
 /* ---------- what may be inside ---------- */
 
-/* a toy moves and sounds in its own way */
-const TOY_PLAY = {
-  ball: ['m-hops', () => [0, 0.4, 0.8].forEach((w) => blip(190, 420, 0.13, 0.13, 'sine', w))],
-  teddy: ['m-lean', () => hum([0, 262, 'u', 260], [300, 330, 'u', 380])],
-  doll: ['m-dance', () => hum([0, 392, 'a', 180], [220, 494, 'a', 180], [440, 587, 'a', 420])],
-  blocks: ['m-shake', () => [0, 1, 2, 4].forEach((n, i) => setTimeout(() => sfx.plink(n), i * 140))],
-  puzzle: ['m-tilt', () => [2, 4, 5].forEach((n, i) => setTimeout(() => sfx.plink(n), i * 160))],
-  drum: ['m-beats', () => [0, 0.25, 0.5, 0.65, 0.8].forEach((w) => { blip(170, 70, 0.16, 0.22, 'sine', w); hiss(0.06, 1800, 0.1, w); })],
-  balloon: ['m-sway', () => sfx.squeak()],
-  robot: ['m-dance', () => sfx.beep()],
-};
+/* every toy moves in its own way */
+const TOY_MOVES = { ball: 'm-hops', teddy: 'm-lean', doll: 'm-dance', blocks: 'm-shake', puzzle: 'm-tilt', drum: 'm-beats', balloon: 'm-sway', robot: 'm-dance' };
 const HAT = MONSTER_TOPS[4]; // for animals that come as guests
 /* swarms: what flies out; `rise` floats away, the others jump up and sail down */
 const SWARMS = { balloon: 'rise', butterfly: 'rise', bubble: 'rise', note: 'rise', heart: '', star: '', flower: '', snow: '', leaf: '' };
 
-/* id -> { html, first(thing), again(thing, n) }; swarms have no html */
+/* id -> { html, first(thing) }, a song also { busy(), hush() }; swarms have no html */
 function openSurprise(id) {
   const [kind, key] = id.split(':');
   if (kind === 'toy') {
-    const toy = findItem('toys', key), [move, sound] = TOY_PLAY[key] || ['m-hop', sfx.tada];
-    const say = () => speakItem('toys', toy);
-    return { html: thingSVG(toy), first: (thing) => { replay(thing, move); say(); },
-      again: (thing, n) => { replay(thing, move); if (n % 2) sound(); else say(); } };
+    const toy = findItem('toys', key);
+    return { html: thingSVG(toy), first: (thing) => { replay(thing, TOY_MOVES[key] || 'm-hop'); speakItem('toys', toy); } };
   }
   if (kind === 'guest') {
-    const guest = findItem('animals', key), say = (thing) => { replay(thing, 'm-hop'); speakItem('animals', guest); };
-    return { html: critterSVG(key).replace('</svg>', `<g transform="${key === 'frog' ? 'translate(44 17) scale(.56)' : 'translate(24 14) scale(.76)'}">${HAT('', '#b03a78')}</g></svg>`), first: say,
-      again: (thing, n) => { if (n % 2) react(thing, outOfHat('present', TREATED)); else { makeFace(thing); say(thing); } } };
+    const guest = findItem('animals', key);
+    return { html: critterSVG(key).replace('</svg>', `<g transform="${key === 'frog' ? 'translate(44 17) scale(.56)' : 'translate(24 14) scale(.76)'}">${HAT('', '#b03a78')}</g></svg>`), first: (thing) => { replay(thing, 'm-hop'); speakItem('animals', guest); } };
   }
   if (kind === 'monster') {
     const any = (list) => Math.floor(Math.random() * list.length);
     return { html: monsterSVG({ color: pickOne(MONSTER_COLORS), body: any(MONSTER_BODIES), eyes: any(MONSTER_EYES), mouth: any(MONSTER_MOUTHS), top: any(MONSTER_TOPS) }),
-      first: (thing) => react(thing, pickOne(['dance', 'giggle', 'kiss'])), again: (thing) => react(thing, outOfHat('present', TREATED)) };
+      first: (thing) => react(thing, outOfHat('present', ['dance', 'giggle', 'kiss', 'wow', 'love'])) };
   }
-  if (kind === 'song') { // the picture sings the beginning of its song
+  if (kind === 'song') { // the picture sings the first line of its song
     const me = { thing: null }; // the picture may be drawn anew when the screen is turned
     let stop = null, voice = null;
     const hush = () => { if (stop) stop(); if (voice) voice.stop(); stop = voice = null; };
     const sing = () => {
-      hush();
       stopAllSound();
       stop = playTune(key, ({ freq }, ms) => {
         const now = voice = singNote(freq, pickOne(['a', 'o', 'a']));
         setTimeout(now.stop, ms * 0.8);
         me.thing.animate([{ transform: 'none' }, { transform: 'scale(1.05, .95)' }, { transform: 'translateY(-4%) scale(.97, 1.04)' }, { transform: 'none' }], { duration: Math.min(ms, 420) });
-      }, () => { stop = null; }, TUNES[key].part || 16);
+      }, () => { stop = null; }, TUNES[key].line || 8);
     };
-    return Object.assign(me, { html: iconSVG('s_' + key), first: sing, again: () => (stop ? false : sing()), busy: () => !!stop, hush });
+    return Object.assign(me, { html: iconSVG('s_' + key), first: sing, busy: () => !!stop, hush });
   }
   return { swarm: key };
 }
@@ -126,7 +113,7 @@ function letOut(room, box, kind, n) {
     const fly = bit.animate(rise
       ? [{ transform: at(0, 0, 0.1) }, { transform: at(x, top + H * 0.12, 1, turn / 2), offset: 0.22, easing: 'ease-in-out' }, { transform: at(x + turn, top, 1), offset: 0.8, easing: 'ease-in' }, { transform: at(x, -y0 - s * 1.5, 1) }]
       : [{ transform: at(0, 0, 0.1), easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: at(x, top, 1, turn), offset: 0.2, easing: 'ease-in-out' }, { transform: at(x + turn * 0.8, H * 0.62 - y0, 1, -turn), offset: 0.88 }, { transform: at(x + turn * 0.8, H * 0.7 - y0, 0.4, -turn), opacity: 0 }],
-    { duration: 6500 + Math.random() * 2200, delay: i * 90, fill: 'both' });
+    { duration: 3700 + Math.random() * 800, delay: i * 50, fill: 'both' });
     fly.onfinish = () => bit.remove();
     bit.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // caught, not a wish for more
@@ -157,25 +144,32 @@ function tapWithAnyFinger(node, onTap) {
   });
 }
 
-const PRESENT_WAITS = 15000; // then the box opens by itself
-const PRESENT_STAYS = 5000;  // after the last touch, then the next puzzle comes
+const PRESENT_WAITS = 3000; // then the box opens by itself
+const PRESENT_STAYS = 1500; // when it has said its word; then it goes away and the next puzzle comes
+const PRESENT_SHOWS = 1200; // so long after its word has begun a tap sends it away: the many quick taps that have opened the box must not
 
 /* One present: place(stage) puts it next to the finished picture, again after the screen was
-   turned; done() is called when it has been played with. */
+   turned; done() is called when it has gone. */
 function bringPresent(wrap, done) {
   const surprise = openSurprise(nextSurprise()), art = boxSVG(newBox());
-  let open = false, plays = 0, touched = Date.now(), leaving = null;
+  let openAt = 0, playedAt = 0, gone = false, busyAt = 0;
   let room, box, thing;
 
-  const play = () => {
-    touched = Date.now();
-    if (surprise.swarm) {
-      if (room.querySelectorAll('.gift-bit').length > 16) return false;
-      letOut(room, box, surprise.swarm, plays++ ? 6 : 14);
-      if (plays > 1) sfx.plink(plays);
-      return undefined;
-    }
-    return plays++ ? surprise.again(thing, plays - 2) : surprise.first(thing);
+  const goAway = () => {
+    if (gone) return;
+    gone = true;
+    stopAllSound();
+    if (surprise.hush) surprise.hush();
+    sfx.close();
+    room.classList.add('leaves');
+    later(wrap, done, 380);
+  };
+  const tapped = () => {
+    if (!openAt) { unwrap(); return undefined; }
+    // the flying things are there to be caught: a finger that misses one must not take them all away
+    if (gone || !playedAt || Date.now() - playedAt < (surprise.swarm ? 2 : 1) * PRESENT_SHOWS) return false;
+    goAway();
+    return undefined;
   };
 
   const show = (moving) => { // the picture over the box
@@ -197,25 +191,28 @@ function bringPresent(wrap, done) {
   };
 
   const unwrap = () => {
-    if (open) return;
-    open = true;
-    touched = Date.now();
+    if (openAt) return;
+    openAt = busyAt = Date.now();
     sfx.open();
-    moodVoice('surprise');
     show(true);
     later(wrap, () => { sfx.tada(); const r = box.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height * 0.3); }, 250);
-    afterVoice(wrap, surprise.swarm ? 300 : 950, 2200, () => { if (!plays) play(); });
+    afterVoice(wrap, surprise.swarm ? 300 : 950, surprise.swarm ? 300 : 2200, () => {
+      if (gone) return;
+      playedAt = Date.now();
+      if (surprise.swarm) letOut(room, box, surprise.swarm, 14); else surprise.first(thing);
+    });
     const wait = () => {
-      // while the song goes on, something still flies about or nobody can see it, the time does not run
-      if (document.hidden || (surprise.busy && surprise.busy()) || room.querySelector('.gift-bit')) touched = Date.now();
-      const rest = Date.now() - touched;
-      if (rest > PRESENT_STAYS && (!voiceBusy() || rest > 3 * PRESENT_STAYS)) done(); // …a voice that never loads must not hold us
-      else leaving = later(wrap, wait, 400);
+      if (gone) return;
+      const now = Date.now(), acts = (surprise.busy && surprise.busy()) || room.querySelector('.gift-bit');
+      if (playedAt && currentAudio && !currentAudio.paused && !currentAudio.currentTime && now - openAt < 6000) playedAt = now; // its voice is still on the way
+      // it speaks, sings or flies about, or nobody can see it: the time does not run. A voice that never loads must not hold us
+      if (document.hidden || !playedAt || acts || (voiceBusy() && now - openAt < 9000)) busyAt = now;
+      if (now - busyAt > (surprise.swarm || surprise.busy ? PRESENT_STAYS / 3 : PRESENT_STAYS)) goAway(); else later(wrap, wait, 200);
     };
-    later(wrap, wait, PRESENT_STAYS);
+    wait();
   };
 
-  leaveScreen = () => { clearTimeout(leaving); if (surprise.hush) surprise.hush(); };
+  leaveScreen = () => { gone = true; if (surprise.hush) surprise.hush(); };
 
   return {
     place(stage) {
@@ -233,15 +230,14 @@ function bringPresent(wrap, done) {
       box = el('div', 'gift-holder', art);
       box.style.cssText = `width:${side}px;height:${side}px;left:${bx - side / 2}px;top:${by - side / 2}px`;
       room.appendChild(box);
-      room.addEventListener('pointerdown', () => { touched = Date.now(); }, true);
-      tapWithAnyFinger(room, () => (open ? play() : unwrap())); // anywhere: small hands miss
-      idleHint = () => (open ? null : box);
-      if (open) { show(false); return; }
+      tapWithAnyFinger(room, tapped); // anywhere: small hands miss
+      idleHint = () => (openAt ? null : box);
+      if (openAt) { show(false); return; }
       if (first) {
         freezeInput(HOLDOVER_FREEZE);
         box.classList.add('gift-comes');
         blip(700, 260, 0.45, 0.05);
-        moodVoice('peek');
+        moodVoice(outOfHat('box', ['peek', 'surprise'])); // its own word comes when it is out
       }
       const byItself = () => { if (document.hidden) later(room, byItself, 2000); else unwrap(); };
       later(room, byItself, PRESENT_WAITS);

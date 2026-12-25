@@ -251,7 +251,8 @@ function fanfare() {
 /* ---------- fireworks ----------
    Rockets climb from the lower edge and open into balls, rings, hearts and stars of sparks. Nothing
    flashes and nothing bangs: only sparks, a soft "poof" and a crackle.
-   fireworks(node) starts round the node; -> { burst(x, y) -> false when there is enough in the sky, stop() } */
+   fireworks(node) starts round the node; -> { burst(x, y) -> false when there is enough in the sky,
+   fade() lets the last sparks go out, stop() }. polite: no "poof" while somebody speaks. */
 const SPARKS = ['#ff4f6d', '#ff9f2e', '#ffd23e', '#5fe08a', '#5ac8ff', '#b79bff', '#ff8fc8', '#ffffff'];
 const FIRE_SHAPES = {
   ball: (n) => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / n); return [Math.cos(a) * r, Math.sin(a) * r]; }),
@@ -263,7 +264,7 @@ const FIRE_SHAPES = {
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   }),
 };
-function fireworks(node) {
+function fireworks(node, polite) {
   const cv = el('canvas', 'fireworks'), g = cv.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   let W, H;
@@ -288,7 +289,7 @@ function fireworks(node) {
       sparks.push({ x, y, vx: dx * size * 2.1, vy: dy * size * 2.1, life, left: life, r: fat * (2.6 + Math.random() * 2.2), color: kind === 'ball' && i % 3 === 0 ? second : color });
     });
     const now = Date.now();
-    if (now - popAt < 160) return;
+    if (now - popAt < 160 || (polite && voiceBusy())) return;
     popAt = now;
     hiss(0.3, 420, 0.3);
     blip(150, 60, 0.2, 0.09);
@@ -301,6 +302,13 @@ function fireworks(node) {
     blip(420, 1250, 0.5, 0.025);
   };
 
+  const fade = () => { over = true; timers.forEach(clearTimeout); };
+  const stop = () => {
+    fade();
+    window.removeEventListener('resize', fit);
+    cancelAnimationFrame(frame);
+    cv.remove();
+  };
   const draw = (now) => {
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
@@ -343,7 +351,7 @@ function fireworks(node) {
       return true;
     });
     g.globalAlpha = 1;
-    frame = !over || sparks.length || rockets.length ? requestAnimationFrame(draw) : 0;
+    if (over && !sparks.length && !rockets.length) stop(); else frame = requestAnimationFrame(draw);
   };
   frame = requestAnimationFrame(draw);
 
@@ -359,12 +367,7 @@ function fireworks(node) {
       open(x, y, side * 0.36);
       return true;
     },
-    stop() {
-      over = true;
-      timers.forEach(clearTimeout);
-      window.removeEventListener('resize', fit);
-      cancelAnimationFrame(frame);
-      cv.remove();
-    },
+    fade,
+    stop,
   };
 }

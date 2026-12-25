@@ -550,9 +550,15 @@ main {
 
 /* parent panel additions */
 .parent-card { max-height: 92vh; max-height: 92dvh; overflow-y: auto; }
+.parent-card > * { flex-shrink: 0; } /* a low screen scrolls instead of squeezing the lines */
 .parent-lang { display: flex; gap: 10px; }
 .parent-lang .parent-btn { flex: 1; padding: 12px 6px; }
 .parent-lang .selected { background: #d6ecff; outline: 3px solid #4dabf7; }
+.parent-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; text-wrap: balance; }
+.parent-switch i { flex: none; width: 50px; height: 30px; padding: 3px; border-radius: 15px; background: #b4bfcc; transition: background 0.15s; }
+.parent-switch i::before { content: ''; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.parent-switch[aria-checked="true"] i { background: #37b24d; }
+.parent-switch[aria-checked="true"] i::before { transform: translateX(20px); }
 
 @media (prefers-reduced-motion: reduce) {
   .m-eye, .nudge { animation: none; }
@@ -772,6 +778,8 @@ main {
 .gift-lid { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.5, 1), opacity 0.3s 0.3s; }
 .gift-room.open .gift-lid { transform: translate(120px, -70px) rotate(65deg); opacity: 0; }
 .gift-thing { position: absolute; pointer-events: none; }
+.gift-room.leaves { pointer-events: none; opacity: 0; transition: opacity 0.35s ease-in; }
+.gift-room.leaves .gift-in, .gift-room.leaves .gift-holder { transform: translateY(-12%) scale(0.2); transition: transform 0.35s ease-in; }
 .gift-in, .gift-in > svg { display: block; width: 100%; height: 100%; }
 .gift-in > svg { overflow: visible; }
 .gift-bit { position: absolute; padding: 0; background: none; touch-action: none; }
@@ -908,6 +916,21 @@ main {
   .scene-rain { animation: scene-rain 1.4s linear infinite; }
   .scene-hint { animation: scene-hint 2.8s ease-in-out infinite; }
 }
+/* the Christmas tree: the lamps twinkle in three turns, snow falls behind the window */
+.lamp-glow { opacity: .32; }
+@media (prefers-reduced-motion: no-preference) {
+  .scene-fir { animation: scene-fir 4.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+  .scene-snow { animation: scene-snow 7s linear infinite; }
+  .lamp-glow { animation: lamp-glow 1.8s ease-in-out infinite; }
+  [data-part="lamp1"] .lamp-glow { animation-delay: -.6s; }
+  [data-part="lamp2"] .lamp-glow { animation-delay: -1.2s; }
+}
+[data-game="tree"] .choir-note { color: #fff3c0; text-shadow: 0 0 3px #2b2450, 0 2px 3px #2b2450; } /* light ones: the room is dark */
+.play-scene .speaks [data-part] .m-sing { display: none; } /* the tree speaks by itself, but its toys sing along */
+.play-scene .speaks [data-part] .m-mouth { display: inline; }
+@keyframes scene-fir { 50% { transform: scale(1.007, .991); } }
+@keyframes scene-snow { from { transform: none; } 50% { transform: translate(16px, calc(var(--fall) / 2)); } to { transform: translateY(var(--fall)); } }
+@keyframes lamp-glow { 50% { opacity: .62; } }
 @keyframes scene-float { 50% { transform: translateY(-8px); } }
 @keyframes scene-rock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 @keyframes scene-shine { 50% { opacity: .44; } }

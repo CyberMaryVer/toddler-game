@@ -1,6 +1,6 @@
 # Игралочка · Playtime
 
-A toddler game (about 2–3 years) with 34 mini-games. No installs, no internet,
+A toddler game (about 2–3 years) with 35 mini-games. No installs, no internet,
 no dependencies — one tap on anything makes it react with sound and animation.
 There are no wrong answers anywhere.
 
@@ -15,13 +15,14 @@ can't leave the game.
 
 ## How it is laid out for a 2–3-year-old
 
-- The menu is six picture tabs: monsters, play, draw, words, learn, New Year. Tabs and
-  games say their name out loud when tapped.
+- The menu is six picture tabs: monsters, play, draw, words, learn, New Year. A tab says
+  its name out loud when tapped; a game only if a grown-up has switched on «Произносить
+  названия игр» in the parent panel (off by default).
 - Nothing scrolls. Tiles are sized to the screen; long lists turn like pages
   (big yellow arrows or a swipe, and they wrap around).
 - Inside a game the only button is a big 🏠. Grown-up controls live in the menu:
-  **hold ⚙️ for a second** for language, offline download, family pack and
-  updates. ⛶ enters full screen (hold it to leave).
+  **hold ⚙️ for a second** for language, spoken names of games, offline download, family
+  pack and updates. ⛶ enters full screen (hold it to leave).
 - If nothing is touched for 8 seconds, one thing on the screen waves.
 
 ## The games
@@ -29,7 +30,7 @@ can't leave the game.
 | Game | What happens on tap | Language |
 |---|---|---|
 | 🪟 Окошко / Frosty window | Wipe the frost away with a finger to meet a reindeer, a bunny or a fox. Three taps also work. Tap again to meet the next visitor. | EN/RU |
-| 🎁 Сюрприз! / Surprise! | Open three boxes to find the animals. Tap a friend to hide it. Once all three appear, tap again to switch hiding places. | EN/RU |
+| 🎁 Сюрприз! / Surprise! | Open three boxes to find the animals. A found friend stays and says hello again at every tap. Once all three appear, tap again to switch hiding places. | EN/RU |
 | ☃️ Снеговик / Snowman | Roll three snowballs anywhere on the screen. Each grows with distance, keeps its size between swipes and hops into place when ready. The finished snowman waves and a present opens automatically. Short taps also roll the ball. | EN/RU |
 | 🔤 Буквы / Letters | letter pops up big + its name is spoken | EN or RU alphabet (toggle) |
 | 🔢 Цифры / Numbers | number 1–10 + counting dots, name spoken | EN/RU (toggle) |
@@ -44,8 +45,8 @@ can't leave the game.
 | 💬 Поболтаем! / Let's chat! | several monsters talk to the child, eighteen phrases, each with a scene of its own: waves, asks how you are (and listens to the answer), brings a ball or a toy, hides behind a bush, holds out a paw for a high five, falls asleep, does a somersault… (`friends.js`) | EN/RU |
 | 🪥 Чистим зубки / Brush teeth | brush a monster's teeth with a finger: spots fade, foam grows, clean teeth sparkle; then carry the glass of water to the mouth (a tap works too), a gargle and a thank you | EN/RU |
 | 🌙 Бай-бай / Bedtime | pull the blanket over the little purple monster (a tap works too) and turn off its cat nightlight, in either order. It falls asleep and says good night. Tap again to wake it up | EN/RU |
-| 🌦️ Дождик / Rain | tap a bud or hold the rain cloud over it. When all three flowers bloom a rainbow appears. Tap again to start a new garden | no words needed |
-| 🧱 Башня / Tower | tap or drag blocks to build a tower in any order, even roof first. Pull the top piece off again, or tap the tower at any height to send the blocks tumbling | no words needed |
+| 🌦️ Дождик / Rain | tap a bud or hold the rain cloud over it. When all three flowers bloom a rainbow appears, then fireworks, praise and a song: the flowers sing it themselves. Tap again to start a new garden | no words needed |
+| 🧱 Башня / Tower | tap or drag blocks to build a tower in any order, even roof first. The finished tower gets fireworks, praise and a song sung by its blocks. Pull the top piece off again, or tap the tower at any height to send the blocks tumbling | no words needed |
 | 🚪 Ку-ку! / Peekaboo | somebody hides in a gift, a bush, an egg, behind a door: tap — “peekaboo!” — and family, an animal or the child's own monster pops out and speaks. Found friends stay; when all are found they hop and hide again | RU voices / animal sounds |
 | 🫧 Пузырики / Bubbles | the child's monster blows bubbles; pop them (a sliding hand works too), one carries an animal that says its sound and hops away; a tap on empty sky makes a new bubble | animal sounds |
 | 🖍️ Раскраска / Coloring | six pictures; paint spreads from the finger; when every part is coloured the picture comes alive. The sponge wipes, a second tap on it brings the picture back | color names EN/RU |
@@ -55,8 +56,9 @@ can't leave the game.
 | 🐰 Зеркальце / Magic mirror | tap the circle: the front camera shows the child inside an animal; five frames: bunny, cat, bear, puppy, bee. The picture stays on the screen, nothing is saved or sent. A live camera needs https; elsewhere, or when it is refused, the phone's own camera takes a photo (`mirror.js`) | EN/RU |
 | ✈️ Поехали! / Let's go! | a plane, a helicopter and a car with monsters at the wheel: a tap sends each on a tour across the screen — a loop, a rainbow, flowers from the sky, a jump, reversing — and back home. The sun and the clouds answer too (`rides.js`) | EN/RU |
 | 🔎 Найди! / Find it! | four cards lie open and the child's monster asks for one of them (“Find the plane!”); the cards close where they are, the child finds the right one: a fanfare, fireworks (a tap adds more). Another card says who it is and hides again, then the bubble shows what is looked for. 37 things: transport, animals, toys, fruits (`find.js`) | EN/RU |
-| 🧩 Пазл / Puzzle | an animal or a monster in 2, 2, 4, 4 pieces with a magnet: drag, or tap twice. The finished friend comes alive and brings a present. A tap opens the box: a toy, a guest, a monster, a singing picture or a swarm of things to catch — 41 surprises, none comes back until all have been there (`gifts.js`) | EN/RU |
+| 🧩 Пазл / Puzzle | an animal or a monster in 2, 2, 4, 4 pieces with a magnet: drag, or tap twice. The finished friend comes alive and brings a present. The box opens at a tap or by itself after three seconds: a toy, a guest, a monster, a singing picture or a swarm of things to catch. The surprise goes away by itself after a couple of seconds, or at a tap, and the next puzzle comes — 41 surprises, none comes back until all have been there (`gifts.js`) | EN/RU |
 | 🍽️ Покорми! / Feed me! | tap or drag any food: the animal opens its mouth, chews or slurps, shows how it was (sour, hot, delicious, a hiccup, a sneeze…) and gets rounder; a poke tickles it. The thought bubble shows its favourite; after five bites it says thank you | EN/RU |
+| 🎄 Наряди ёлку / Dress the tree | seven toys and a star lie under the tree: drag them wherever you like, or tap and they fly up by themselves; a hung toy rings, the tree is ticklish, a toy can be moved or put back. When all of them hang, the room grows dark — “One, two, three! Shine, little tree!” — the lamps light up, then fireworks, “Happy New Year!” and a song. After that a tap changes the lamps, the arrow brings another tree (`newyear.js`) | EN/RU |
 
 Peekaboo, Bubbles and Coloring need **no new assets** — they reuse the family
 photos/voices, animal photos/sounds and color voices. Great for flights: they
@@ -90,7 +92,7 @@ automatically, one file at a time is fine.
 | `assets/colors/` | `en_<color>.wav`, `ru_<color>.wav` | 20 |
 | `assets/shapes/` | `en_<shape>.wav`, `ru_<shape>.wav` | 16 |
 | `assets/weather/` `fruits/` `toys/` `transport/` `food/` `emotions/` | per item: `<item>.png` picture + `en_<item>.wav` + `ru_<item>.wav` | 54 items × 3 |
-| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 80 |
+| `assets/ui/` | `en_<game>.wav`, `ru_<game>.wav`, `…_world_<tab>.wav` — spoken names of games and tabs | 82 |
 | `assets/scenes/` | water drops, stacking and tumbling blocks, blanket and light switch (finished sound effects) | 5 |
 | `assets/monsters/` | `en_want_<color>.wav`, `ru_want_<color>.wav`, `…_yum.wav` — what the hungry monster says; `…_thanks.wav`, `…_hello.wav` — the fed animal and the painted hand | 18 |
 | `assets/reactions/` | `en_<mood>.wav`, `ru_<mood>.wav` — how the monsters and animals react (“Mmm!”, “Achoo!”). Silent placeholders: until they are recorded, the game makes a wordless sound of its own | 40 |
@@ -114,7 +116,7 @@ out the loudness and goes on to the next. You can stop and continue at any time.
 
 The menu names are under «Названия игр». The optional lines for
 [Дождик](http://localhost:3042/record.html#rain), [Башня](http://localhost:3042/record.html#tower),
-[Бай-бай](http://localhost:3042/record.html#bedtime),
+[Бай-бай](http://localhost:3042/record.html#bedtime), [Наряди ёлку](http://localhost:3042/record.html#tree),
 [Окошко](http://localhost:3042/record.html#window), [Сюрприз!](http://localhost:3042/record.html#surprise)
 and [Снеговик](http://localhost:3042/record.html#snowman) each have their own section. They are
 saved a little higher than spoken, like all phrases of the monsters (`HIGHER` in `record.js`).
@@ -160,7 +162,8 @@ your real assets are safe.
 - `gifts.js` — the present after a puzzle and everything that can be in it
 - `friends.js` — the talking monsters and the teeth to brush
 - `rides.js` — the plane, the helicopter and the car
-- `scenes.js` — Rain and Tower in Play, Bedtime in Monsters
+- `scenes.js` — Rain and Tower in Play, Bedtime in Monsters; `startScene` runs every game of this kind
+- `newyear.js` — the Christmas tree, its toys and lamps
 - `winter.js` — Frosty Window, Surprise and Snowman share a set of animals, presents and winter scenery
 - `transport.js` — drawings of the ten kinds of transport for “Find it!”
 - `find.js` — “Find it!”, the fanfare and the fireworks (`fireworks(node)`)

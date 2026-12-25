@@ -260,7 +260,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
         rabbit: ['Привет, зайка!', 'Hello, bunny!'],
         fox: ['Привет, лисёнок!', 'Hello, little fox!'],
       },
-      ({ part, draw, target, tell, pause, burst, boing }) => {
+      ({ part, draw, target, tell, enjoy, burst, boing }) => {
         const guests = ['deer', 'rabbit', 'fox'];
         let H,
           cy,
@@ -279,7 +279,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
           boing('visitor');
           burst(360, cy - 20, true);
           tell(guests[index]);
-          pause(1150);
+          enjoy(); // the guest is seen and the greeting heard, however the child goes on
           return 'done';
         }
         function frost() {
@@ -387,6 +387,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
           },
           tap(from, q) {
             if (clear) {
+              if (from.tap === false) return boing('visitor'); // still rubbing: only a tap brings the next one
               clear = false;
               index = (index + 1) % guests.length;
               strokes = [];
@@ -396,7 +397,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
               tell('ask');
               return;
             }
-            if (from.prev) return;
+            if (from.tap === false) return; // a stroke; a tap may wobble
             // Even three taps on the same spot bring the visitor into view.
             wipe(q, true);
             wipe({ ...q, x: q.x + 1 });
@@ -427,7 +428,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
         bear: ['Ку-ку! Мишка!', 'Peekaboo! A little bear!'],
         all: ['Все нашлись!', 'You found everyone!'],
       },
-      ({ draw, target, part, burst, boing, pause, tell }) => {
+      ({ draw, target, part, burst, boing, enjoy, talking, tell }) => {
         const friends = ['fox', 'rabbit', 'bear'],
           open = [false, false, false];
         const names = [
@@ -459,13 +460,13 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
                   { x: 360, y: floor - 326 * scale, k: scale },
                   { x: 534, y: floor, k: scale },
                 ]
-              : [0, 1, 2].map((i) => ({ x: 120 + 240 * i, y: floor + (i === 1 ? -10 : 22), k: 1.04 }));
+              : [0, 1, 2].map((i) => ({ x: 128 + 232 * i, y: floor + (i === 1 ? -10 : 22), k: 1.04 }));
             const bg =
               light('spot', '#fff6ce') +
               dot(350, H * 0.47, 365, paint('spot')) +
               fade(
                 0.75,
-                all(24, (i) => twinkle((i * 239 + 105) % 717, (42 + i * 83) % (H - 130), 8 + (i % 4) * 5))
+                all(24, (i) => twinkle((i * 137 + 61) % W, (42 + i * 83) % (H - 130), 8 + (i % 4) * 5))
               ) +
               box(0, floor - 30, W, H - floor + 30, 0, '#f58c90') +
               e(360, floor + 25, 409, 80, '#ffdb96', '#fff2c1', 8) +
@@ -476,7 +477,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
               spots
                 .map(({ x, y, k }, i) => {
                   if (!allOpen()) {
-                    const description = open[i] ? label('Спрятать зверька', 'Hide the animal') : label(...names[i]);
+                    const description = open[i] ? label('Поздороваться ещё раз', 'Say hello again') : label(...names[i]);
                     target(i, description, x - 110 * k, Math.max(0, y - 300 * k), 220 * k, 327 * k);
                   }
                   const extra = open[i]
@@ -491,6 +492,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
           move() {},
           tap(from) {
             if (allOpen()) {
+              if (from.tap === false) return boing('pet1'); // rubbing, not a tap
               open.fill(false);
               round = (round + 1) % 3;
               draw();
@@ -500,10 +502,9 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
             }
             const i = from.id;
             if (open[i]) {
-              open[i] = false;
-              draw();
-              sfx.close();
+              // Found is found, as in peekaboo: children tap the same place many times.
               boing('box' + i);
+              if (!talking()) tell(guest(i));
               return;
             }
             open[i] = true;
@@ -515,11 +516,14 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
             burst(x, y - 192 * k);
             tell(guest(i));
             if (allOpen()) {
-              pause(1650, () => {
-                open.forEach((_, j) => boing('pet' + j));
-                sfx.tada();
-                tell('all');
-                pause(880);
+              enjoy(null, {
+                least: 1650,
+                after() {
+                  open.forEach((_, j) => boing('pet' + j));
+                  sfx.tada();
+                  tell('all');
+                  enjoy();
+                },
               });
             }
           },
@@ -623,7 +627,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
         ready: ['Снеговик готов!', 'The snowman is ready!'],
         gift: ['А вот и подарок!', 'Here’s a present!'],
       },
-      ({ draw, part, target, burst, boing, pause, tell }) => {
+      ({ draw, part, target, burst, boing, pause, enjoy, talking, tell }) => {
         let H,
           k,
           cx,
@@ -661,16 +665,19 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
           animate(part('wave'), ['none', 'rotate(-19deg)', 'rotate(9deg)', 'rotate(-17deg)', 'none'], 1080);
           tell('ready');
           boing('present');
-          // The present opens on its own. pause belongs to this scene and is
-          // cancelled on exit, even during the gap before the lid comes off.
-          pause(1450, () => {
-            opened = opening = true;
-            draw();
-            opening = false;
-            popGift(part, round);
-            burst(gx, gy - 175 * gk, true);
-            tell('gift');
-            pause(1500);
+          // The present opens on its own, once the phrase has been heard;
+          // enjoy() stops by itself when the child leaves meanwhile.
+          enjoy(null, {
+            least: 1450,
+            after() {
+              opened = opening = true;
+              draw();
+              opening = false;
+              popGift(part, round);
+              burst(gx, gy - 175 * gk, true);
+              tell('gift');
+              enjoy();
+            },
           });
         }
         function place(from) {
@@ -696,7 +703,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
             boing('packed' + i);
             burst(cx, foot + dy * k - r * k * 0.45);
             if (n === 3) finish();
-            else tell(n === 1 ? 'base' : 'head');
+            else if (!talking()) tell(n === 1 ? 'base' : 'head'); // a quick child: no phrase breaks off another
           });
           from.restart = true;
         }
@@ -758,6 +765,7 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
           },
           tap(from, q) {
             if (opened) {
+              if (from.tap === false) return boing('present'); // still rubbing: the snowman stays until a tap
               n = 0;
               round = (round + 1) % 3;
               opened = false;
@@ -767,8 +775,8 @@ const { renderWindow, renderSurprise, renderSnowman } = (() => {
               tell('ask');
               return;
             }
-            if (from.prev || n === 3) return;
-            // A tap (including a keyboard activation) rolls a short distance.
+            if (from.tap === false || n === 3) return;
+            // A tap, wobbling or not (including a keyboard activation) rolls a short distance.
             const step = current().travel / 3,
               here = point();
             const dir = here.x < W / 2 ? 1 : -1;

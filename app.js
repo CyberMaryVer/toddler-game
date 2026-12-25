@@ -12,6 +12,7 @@ const state = {
   lang: (localStorage.getItem('tg-lang') === 'en') ? 'en' : 'ru',
   screen: 'home',
   world: localStorage.getItem('tg-world') || 'monsters',
+  sayGames: localStorage.getItem('tg-say-games') === '1', // off until a parent switches it on
 };
 
 const T = {
@@ -47,6 +48,7 @@ const T = {
     rain:      { ru: 'Дождик',    en: 'Rain',     tint: '#a4e4ff' },
     tower:     { ru: 'Башня',     en: 'Tower',    tint: '#ffe2ac' },
     bedtime:   { ru: 'Бай-бай',   en: 'Bedtime',  tint: '#c9c3ff' },
+    tree:      { ru: 'Наряди ёлку', en: 'Dress the tree', tint: '#bfe0ff' },
     window:    { ru: 'Окошко',    en: 'Frosty window', tint: '#bce8ff' },
     surprise:  { ru: 'Сюрприз!',  en: 'Surprise!', tint: '#ffe0b2' },
     snowman:   { ru: 'Снеговик',  en: 'Snowman',  tint: '#c6efff' },
@@ -67,7 +69,7 @@ const WORLDS = [
   { id: 'learn', ru: 'Учиться',  en: 'Learn', tint: '#a6d8ff',
     games: ['letters', 'numbers', 'colors', 'shapes', 'weather', 'emotions'] },
   { id: 'newyear', ru: 'Новый год', en: 'New Year', tint: '#a5eadb',
-    games: ['window', 'surprise', 'snowman'] },
+    games: ['tree', 'window', 'surprise', 'snowman'] },
 ];
 // a game added to T.games but not to a world must still be reachable
 Object.keys(T.games).filter((g) => !WORLDS.some((w) => w.games.includes(g)))
@@ -119,7 +121,15 @@ function getAudio(src) {
   if (voice.getAttribute('src') !== src) voice.src = src;
   return voice;
 }
-document.addEventListener('pointerup', () => { if (voice.paused) voice.load(); }, { once: true });
+document.addEventListener('pointerup', () => {
+  if (voice.paused) voice.load();
+  // an iPhone's device voice, too, must be started once by a finger: a game's first phrase comes by itself
+  if (window.speechSynthesis && /Apple/.test(navigator.vendor)) {
+    const hush = new SpeechSynthesisUtterance('.');
+    hush.volume = 0;
+    speechSynthesis.speak(hush);
+  }
+}, { once: true });
 document.addEventListener('pointerup', () => audioCtx()); // …and the synthesised sounds likewise
 
 let voices = [];
@@ -263,7 +273,8 @@ function playVoice(src, ttsText, ttsLang) {
   });
 }
 
-/* names of games and worlds are spoken: children this age can't read captions */
+/* names of worlds are spoken: children this age can't read. Names of games: only if a
+   parent has switched them on (parent panel) */
 function sayName(id, names) {
   playVoice(`assets/ui/${state.lang}_${id}.wav`, names[state.lang], state.lang);
 }
@@ -702,7 +713,7 @@ function renderHome() {
       b.style.background = game.tint;
       b.appendChild(el('div', 'home-icon', iconOf(game, id)));
       b.appendChild(el('div', 'home-label', game[state.lang]));
-      makeTappable(b, () => { go(id); sayName(id, game); });
+      makeTappable(b, () => { go(id); if (state.sayGames) sayName(id, game); });
       box.appendChild(b);
     });
     relayout();
@@ -1015,6 +1026,7 @@ const RENDERERS = {
   rain: renderRain,
   tower: renderTower,
   bedtime: renderBedtime,
+  tree: renderTree,
   window: renderWindow,
   surprise: renderSurprise,
   snowman: renderSnowman,
@@ -1252,6 +1264,16 @@ function openParentPanel() {
     langRow.appendChild(b);
   });
 
+  const nameBtn = el('button', 'parent-btn parent-btn-light parent-switch',
+    `<span>${state.lang === 'ru' ? '🔊 Произносить названия игр' : '🔊 Say the names of games'}</span><i></i>`);
+  nameBtn.setAttribute('role', 'switch');
+  nameBtn.setAttribute('aria-checked', state.sayGames);
+  nameBtn.addEventListener('click', () => {
+    state.sayGames = !state.sayGames;
+    localStorage.setItem('tg-say-games', state.sayGames ? '1' : '0');
+    nameBtn.setAttribute('aria-checked', state.sayGames);
+  });
+
   const dlBtn = el('button', 'parent-btn', state.lang === 'ru' ? '✈️ Скачать всё для полёта' : '✈️ Download all for offline');
   const status = el('div', 'parent-status');
   const ready = localStorage.getItem('tg-offline-date');
@@ -1332,7 +1354,7 @@ function openParentPanel() {
   close.addEventListener('click', () => ov.remove());
   ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 
-  card.append(langRow, dlBtn, status, famBtn, famStatus, updBtn, kioskTip, ver, close);
+  card.append(langRow, nameBtn, dlBtn, status, famBtn, famStatus, updBtn, kioskTip, ver, close);
   ov.appendChild(card);
   document.body.appendChild(ov);
 }

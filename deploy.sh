@@ -58,6 +58,7 @@ tar -czf "$TMPTAR" \
     --exclude='.gemini' \
     --exclude='secrets.local.js' \
     --exclude='photos' \
+    --exclude='tmp' \
     --exclude='name.txt' \
     --exclude='asset-originals' \
     -C "$PROJECT_DIR" .

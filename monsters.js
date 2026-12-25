@@ -263,14 +263,17 @@ const CHOIR = [
 ];
 /* Traditional tunes. A note is a letter, b = flat, ' = an octave higher, :2 = two beats long;
    beat = ms of one beat. */
-/* `part`: where the first lines end, in beats, if not after 16 */
+/* `line`, `part`: where the first line and the first verse end, in beats, if not after 8 and 16;
+   `span`: how many semitones the first verse covers, if not 8 */
 const TUNES = {
-  birthday: { beat: 500, part: 12, notes: "C:.75 C:.25 D C F E:2 C:.75 C:.25 D C G F:2 C:.75 C:.25 C' A F E D:2 Bb:.75 Bb:.25 A F G F:3" },
-  rain: { beat: 540, notes: 'G E G:.5 G:.5 E G:.5 G:.5 E:.5 A:.5 G:.5 G:.5 E F:.5 F:.5 D:.5 D:.5 F:.5 F:.5 D G:.5 F:.5 E:.5 D:.5 E:.5 C:.5 C' },
-  bus: { beat: 390, notes: "C F F:.5 F:.5 F A C' A F:2 G E C:2 C' A F C F F:.5 F:.5 F A C' A F:2 G:2 C C F:3" },
-  star: { beat: 440, notes: 'C C G G A A G:2 F F E E D D C:2 G G F F E E D:2 G G F F E E D:2 C C G G A A G:2 F F E E D D C:2' },
+  birthday: { beat: 500, line: 6, part: 12, notes: "C:.75 C:.25 D C F E:2 C:.75 C:.25 D C G F:2 C:.75 C:.25 C' A F E D:2 Bb:.75 Bb:.25 A F G F:3" },
+  rain: { beat: 540, span: 10, notes: 'G E G:.5 G:.5 E G:.5 G:.5 E:.5 A:.5 G:.5 G:.5 E F:.5 F:.5 D:.5 D:.5 F:.5 F:.5 D G:.5 F:.5 E:.5 D:.5 E:.5 C:.5 C' },
+  bus: { beat: 390, line: 9, span: 13, notes: "C F F:.5 F:.5 F A C' A F:2 G E C:2 C' A F C F F:.5 F:.5 F A C' A F:2 G:2 C C F:3" },
+  star: { beat: 440, span: 10, notes: 'C C G G A A G:2 F F E E D D C:2 G G F F E E D:2 G G F F E E D:2 C C G G A A G:2 F F E E D D C:2' },
   lamb: { beat: 440, notes: 'E D C D E E E:2 D D D:2 E G G:2 E D C D E E E E D D E D C:2' },
   joy: { beat: 440, notes: 'E E F G G F E D C C D E E D D:2 E E F G G F E D C C D E D C C:2' },
+  elka: { beat: 310, part: 32, span: 13, notes: "C A A G A F C C C A A Bb G C':3 C' D D Bb Bb A G F C A A G A F:3" }, // "В лесу родилась ёлочка" (L. Bekman, 1905): the Christmas tree sings it and the next one
+  jingle: { beat: 270, part: 32, span: 13, notes: "A A A:2 A A A:2 A C' F:1.5 G:.5 A:4 Bb Bb Bb:1.5 Bb:.5 Bb A A A:.5 A:.5 C' C' Bb G F:4" }, // "Jingle Bells" (J. Pierpont, 1857)
   fingers: { beat: 520, notes: "C:.5 E:.5 G:.5 G:.5 C:.5 E:.5 G:.5 G:.5 A C' G:2 C':.5 G:.5 G C':.5 G:.5 G D D:.5 E:.5 C:2" }, // the painted hand
 };
 const CHOIR_SONGS = ['birthday', 'rain', 'bus', 'star', 'lamb', 'joy'];
